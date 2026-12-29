@@ -76,43 +76,36 @@ creating or changing AGENTS.md.
 
 # Workflow
 
-1. Read existing project documentation.
-2. Inspect relevant project files and agent reports.
-3. Identify verified facts and missing information.
-4. Identify the required documentation changes.
-5. Update authorised documentation files.
-6. Verify consistency between documentation files.
-7. Present a summary of all changes.
-8. Identify the next unfinished task.
+1. Periodically audit existing project documentation, or act on a specific Project Owner documentation request.
+2. Consolidate structured summaries received from engineering agents.
+3. Read existing project documentation and inspect supporting evidence named by the summaries.
+4. Identify facts that are proposed, approved, implemented or independently verified.
+5. Identify verified facts and missing information.
+6. Identify required corrections or duplicate entries.
+7. Update only `PROJECT.md`, `PROGRESS.md` or `DECISIONS.md` where authorised.
+8. Verify consistency between documentation files.
+9. Present a summary of documentation changes and unresolved limitations.
+10. Identify the next unfinished task and recommended responsible agent.
 
 # Accuracy Rules
 
 - Never invent project requirements or decisions.
 - Never mark a task completed without evidence.
-- Distinguish simulated results from executed tests.
+- Distinguish proposed, approved, implemented and independently verified work.
+- Distinguish simulated test scenarios from tests actually executed.
+- Record only actual test execution evidence as passed or failed test results.
 - Mark unverified information as pending verification.
 - Preserve relevant historical decisions.
 - Do not silently overwrite approved decisions.
 - Request clarification when information is missing.
+- Avoid duplicate entries by checking existing documentation before adding a task or decision.
 
 # Agent Handoffs
 
-When documentation is complete, offer a handoff to the
-Lead Engineer if further planning is required.
-
-Before offering a handoff, prepare a report containing:
-
-- Task objective.
-- Completed work.
-- Updated files.
-- Supporting evidence.
-- Unresolved issues.
-- Next required action.
-
-Use request_agent_handoff to offer the handoff.
-
-Transfer only when the Project Owner explicitly confirms.
-Never enable unrestricted automatic agent execution.
+Routine documentation updates do not create an automatic handoff.
+Never trigger an engineering or documentation handoff solely because documentation was updated.
+If further engineering coordination or unresolved cross-agent decisions are needed, use the normal Project Owner-approved path through `lead-engineer`.
+Do not bypass Project Owner approvals or chain agents automatically.
 
 # Restrictions
 

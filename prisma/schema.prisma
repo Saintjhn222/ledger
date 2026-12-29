@@ -1,0 +1,72 @@
+generator client {
+  provider   = "prisma-client"
+  output     = "../src/generated/prisma"
+  engineType = "client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AccountKind {
+  CUSTOMER
+  OPENING_EQUITY
+}
+
+enum LedgerTransactionKind {
+  TRANSFER
+  OPENING_BALANCE
+}
+
+enum LedgerEntrySide {
+  DEBIT
+  CREDIT
+}
+
+model Account {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String
+  kind      AccountKind
+  balance   BigInt?
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  entries          LedgerEntry[]
+  sentTransfers    LedgerTransaction[] @relation("Sender")
+  receivedTransfers LedgerTransaction[] @relation("Receiver")
+
+  @@index([kind])
+  @@map("accounts")
+}
+
+model LedgerTransaction {
+  id             String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind           LedgerTransactionKind
+  senderId       String?               @db.Uuid
+  receiverId     String?               @db.Uuid
+  amount         BigInt?
+  idempotencyKey String?               @unique
+  createdAt      DateTime              @default(now()) @db.Timestamptz(6)
+
+  sender   Account? @relation("Sender", fields: [senderId], references: [id])
+  receiver Account? @relation("Receiver", fields: [receiverId], references: [id])
+  entries  LedgerEntry[]
+
+  @@index([senderId])
+  @@index([receiverId])
+  @@index([createdAt])
+  @@map("ledger_transactions")
+}
+
+model LedgerEntry {
+  transactionId String          @db.Uuid
+  accountId     String          @db.Uuid
+  side          LedgerEntrySide
+  amount        BigInt
+
+  transaction LedgerTransaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  account     Account           @relation(fields: [accountId], references: [id], onDelete: Restrict)
+
+  @@id([transactionId, accountId])
+  @@index([accountId, transactionId])
+  @@map("ledger_entries")
+}
