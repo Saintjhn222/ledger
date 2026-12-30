@@ -5,3 +5,12 @@ node_modules/
 coverage/
 dist/
 src/generated/
+
+# Local agent configuration archives
+/.codex.zip
+/.github/agents.zip
+
+# Local PostgreSQL backups
+*.dump
+*.backup
+/backups/
