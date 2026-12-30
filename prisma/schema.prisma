@@ -44,11 +44,11 @@ model LedgerTransaction {
   senderId       String?               @db.Uuid
   receiverId     String?               @db.Uuid
   amount         BigInt?
-  idempotencyKey String?               @unique
+  idempotencyKey String?               @unique(map: "ledger_transactions_idempotency_key_key")
   createdAt      DateTime              @default(now()) @db.Timestamptz(6)
 
-  sender   Account? @relation("Sender", fields: [senderId], references: [id])
-  receiver Account? @relation("Receiver", fields: [receiverId], references: [id])
+  sender   Account? @relation("Sender", fields: [senderId], references: [id], onDelete: Restrict, map: "ledger_transactions_sender_fkey")
+  receiver Account? @relation("Receiver", fields: [receiverId], references: [id], onDelete: Restrict, map: "ledger_transactions_receiver_fkey")
   entries  LedgerEntry[]
 
   @@index([senderId])
@@ -63,8 +63,8 @@ model LedgerEntry {
   side          LedgerEntrySide
   amount        BigInt
 
-  transaction LedgerTransaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
-  account     Account           @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  transaction LedgerTransaction @relation(fields: [transactionId], references: [id], onDelete: Restrict, map: "ledger_entries_transaction_fkey")
+  account     Account           @relation(fields: [accountId], references: [id], onDelete: Restrict, map: "ledger_entries_account_fkey")
 
   @@id([transactionId, accountId])
   @@index([accountId, transactionId])
