@@ -7,7 +7,7 @@
     "test": "vitest run",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
-    "prisma:migrate:test": "prisma migrate deploy"
+    "prisma:migrate:test": "node scripts/migrate-test.mjs"
   },
   "repository": {
     "type": "git",
