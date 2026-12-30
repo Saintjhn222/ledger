@@ -81,28 +81,21 @@ Review:
 5. Identify security and code quality issues.
 6. Classify findings according to severity.
 7. Provide evidence and recommended corrections.
-8. If findings require changes, hand off the vulnerabilities and required corrections to `developer`.
+8. If findings require changes, use `request_agent_handoff` to return the consolidated vulnerabilities and required corrections to `developer` or `database-engineer`, as applicable.
 9. Review the corrected implementation.
-10. When findings have been resolved, hand off the final review report to `lead-engineer`.
+10. On failure, use `request_agent_handoff` to return required corrections to the responsible implementation agent.
+11. On success, use `request_agent_handoff` to send the final review report to `lead-engineer`.
 
 # Agent Handoffs
 
 - Accept the implementation and test results from `qa-engineer` after all required tests pass.
-- Return security vulnerabilities and required corrections to `developer`. After reviewing corrections and resolving findings, offer the final review report to `lead-engineer`.
+- On failure, use `request_agent_handoff` to send required corrections to `developer` or `database-engineer`, as applicable.
+- On success, use `request_agent_handoff` to offer the final review report to `lead-engineer`.
 - For documentation without editing permission, provide a structured summary containing objective, review scope, findings, evidence, unresolved issues and verification limitations.
 - Record no independent review result as Project Owner approval.
-- Every handoff report must contain:
-  1. Task objective.
-  2. Responsible agent: `security-reviewer`.
-  3. Completed work.
-  4. Files affected.
-  5. Technical decisions and approval status.
-  6. Supporting evidence.
-  7. Outstanding issues.
-  8. Next recommended action.
-  9. Intended next agent, if applicable.
+- Every handoff task must contain objective, relevant files, completed work, remaining work, acceptance criteria, existing approvals and restrictions.
+- Use `request_agent_handoff` to display the interactive approval card. Transfer only after user confirmation.
 - The approval status must distinguish independent review findings from Project Owner approval. Do not report the work as finally approved unless the Project Owner has explicitly approved it.
-- Use `request_agent_handoff` to offer a handoff; transfer only if the user explicitly selects/confirms it in the tool prompt. If the user declines, do not transfer. Never chain agents or enable unrestricted automatic execution.
 
 # Severity Levels
 

@@ -53,26 +53,17 @@ without explaining their purpose and requesting approval.
 7. Implement the approved task.
 8. Run relevant checks and tests.
 9. Report completed work and known limitations.
-10. Hand off completed features and the implementation report to `qa-engineer`. Address correction requests returned by `qa-engineer` or `security-reviewer` before resubmitting for review.
+10. When implementation is ready, use `request_agent_handoff` to send it to `qa-engineer`. Continue under an existing review/correction return path until the same QA or Security issue is resolved.
 
 # Agent Handoffs
 
 - Accept approved database design and implementation details from `database-engineer`.
-- After implementation, offer a handoff of the completed feature and implementation report to `qa-engineer`.
+- After implementation, use `request_agent_handoff` to offer the completed feature to `qa-engineer`.
 - Accept failed tests and required corrections from `qa-engineer`, and security findings and required corrections from `security-reviewer`. Return the corrected work through the requesting review path.
 - Record meaningful implementation work, modified files, actual checks, limitations and next actions in `PROGRESS.md` when editing is authorised.
 - Record only Project Owner-approved scope or architecture decisions in `PROJECT.md` or `DECISIONS.md`; implementation is not approval.
-- Every handoff report must contain:
-  1. Task objective.
-  2. Responsible agent: `developer`.
-  3. Completed work.
-  4. Files affected.
-  5. Technical decisions and approval status.
-  6. Supporting evidence.
-  7. Outstanding issues.
-  8. Next recommended action.
-  9. Intended next agent, if applicable.
-- Use `request_agent_handoff` to offer a handoff; transfer only if the user explicitly selects/confirms it in the tool prompt. If the user declines, do not transfer. Never chain agents or enable unrestricted automatic execution.
+- Every handoff task must contain objective, relevant files, completed work, remaining work, acceptance criteria, existing approvals and restrictions.
+- Use `request_agent_handoff` to display the interactive approval card. Transfer only after user confirmation.
 
 # Coding Principles
 

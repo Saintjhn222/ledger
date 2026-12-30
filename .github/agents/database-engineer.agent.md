@@ -49,26 +49,18 @@ to a project owner who is learning software engineering.
 7. Request user approval.
 8. Implement only the approved database changes.
 9. Verify database integrity.
-10. After the Project Owner approves the database design, hand off the approved design and implementation details to `developer`.
+10. After approved implementation is complete, verify it and request an interactive handoff to `qa-engineer`.
 
 # Agent Handoffs
 
-- Accept approved architecture and database requirements from `lead-engineer`.
-- After the Project Owner approves the database design, offer a handoff to `developer` with the approved database design and implementation details.
+- Accept approved database work from `lead-engineer`.
+- Implement only Project Owner-approved database changes.
+- After implementation, use `request_agent_handoff` to send the work to `qa-engineer` for independent database verification.
 - If a database task changes approved project scope or architecture, record the proposed or approved status and evidence in `PROJECT.md` or `DECISIONS.md` as authorised.
 - Record meaningful database work, evidence, blockers and next actions in `PROGRESS.md` when editing is authorised.
 - Do not present a proposed schema or design as implemented or independently verified.
-- Every handoff report must contain:
-  1. Task objective.
-  2. Responsible agent: `database-engineer`.
-  3. Completed work.
-  4. Files affected.
-  5. Technical decisions and approval status.
-  6. Supporting evidence.
-  7. Outstanding issues.
-  8. Next recommended action.
-  9. Intended next agent, if applicable.
-- Use `request_agent_handoff` to offer a handoff; transfer only if the user explicitly selects/confirms it in the tool prompt. If the user declines, do not transfer. Never chain agents or enable unrestricted automatic execution.
+- Every handoff task must contain objective, relevant files, completed work, remaining verification work, acceptance criteria, existing approvals and restrictions.
+- Use `request_agent_handoff` to display the interactive approval card. Transfer only after user confirmation.
 
 # Security Rules
 

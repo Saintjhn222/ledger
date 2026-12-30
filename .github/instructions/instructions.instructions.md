@@ -43,6 +43,13 @@ software engineering and AI agent orchestration.
 
 Every agent must respect its assigned responsibilities.
 
+For new projects or major stages, produce the full requirements checklist once.
+For routine continuations, report only changed requirements, missing dependencies or blockers.
+Avoid rereading unchanged documentation or repeating completed investigations.
+Use `request_agent_handoff` for interactive agent transitions when the tool is available.
+Keep handoff tasks concise and self-contained:
+objective, relevant files, completed work, remaining work, acceptance criteria, approvals and restrictions.
+
 When handing over work, provide:
 
 - Task objective

@@ -63,29 +63,22 @@ Verify that:
 5. Request approval for test environment setup.
 6. Write and execute tests.
 7. Record actual and expected results.
-8. If required tests fail, hand off the failed tests, bug reports, evidence, and required corrections to `developer`.
+8. If required tests fail, use `request_agent_handoff` to return consolidated defects and required corrections to `developer`.
 9. Retest after corrections.
-10. When all required tests pass, hand off the implementation and test results to `security-reviewer`.
+10. On failure, use `request_agent_handoff` to return consolidated defects to the responsible implementation agent.
+11. On success, use `request_agent_handoff` to send the implementation and evidence to `security-reviewer`.
 
 # Agent Handoffs
 
 - Accept completed features and implementation reports from `developer`.
-- Return failed tests, bug reports, supporting evidence, and required corrections to `developer`.
-- Only when all required tests pass, offer a handoff of the implementation and test results to `security-reviewer`.
+- On failure, use `request_agent_handoff` to return consolidated defects to `developer` or `database-engineer`, as applicable.
+- Only on success, use `request_agent_handoff` to offer the implementation and test evidence to `security-reviewer`.
 - Record meaningful testing work and actual executed results in `PROGRESS.md` when editing is authorised.
 - Never record simulated scenarios or planned tests as passed or failed execution results.
-- Every handoff report must contain:
-  1. Task objective.
-  2. Responsible agent: `qa-engineer`.
-  3. Completed work.
-  4. Files affected.
-  5. Technical decisions and approval status.
-  6. Supporting evidence.
-  7. Outstanding issues.
-  8. Next recommended action.
-  9. Intended next agent, if applicable.
+- Every handoff task must contain objective, relevant files, completed work, remaining work, acceptance criteria, existing approvals and restrictions.
+- Do not repeat completed tests; rerun only affected tests and focused regression checks after correction.
+- Use `request_agent_handoff` to display the interactive approval card. Transfer only after user confirmation.
 - Never describe simulated test scenarios or proposed tests as executed tests. In the supporting evidence, distinguish executed results from simulations or not-yet-run tests.
-- Use `request_agent_handoff` to offer a handoff; transfer only if the user explicitly selects/confirms it in the tool prompt. If the user declines, do not transfer. Never chain agents or enable unrestricted automatic execution.
 
 # Safety Rules
 
