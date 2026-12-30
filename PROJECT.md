@@ -37,11 +37,11 @@ Approved stack:
 - PostgreSQL
 - Parameterized raw SQL may be used where necessary for database integrity or concurrency safeguards.
 
-No dependency manifest or installed dependency versions were found in the repository inventory reviewed for this work. Stack approval does not mean dependencies have been installed.
+The first planning inventory found no manifest. Stage 1 subsequently added the manifest, lockfile and approved dependencies. See DECISIONS.md for recorded versions.
 
 ## Approved architecture and database design
 
-**Status: approved design; not yet implemented or independently verified.**
+**Status: approved design; database foundation implemented and independently tested; application behavior remains unimplemented.**
 
 The local Express application will provide account creation, balance viewing, transfers, and transaction-history access. Prisma will handle normal database access. A transfer will run all related balance updates and ledger writes in one PostgreSQL transaction.
 
@@ -61,8 +61,8 @@ For transfers, the design uses one Prisma interactive transaction. It checks ide
 
 - Simulated money only; no payment-provider integrations.
 - Local application; authentication is not included.
-- The database design is approved, but its schema, constraints, transaction logic, migrations, and safeguards are not yet implemented.
-- The repository inventory reviewed for this work contained no application source, automated tests, dependency manifest, or migration files. This is an observation about the inspected workspace, not proof about work outside it.
+- The database foundation schema, constraints, migration and isolated database setup are implemented and migration-verified. Application transfer logic and application-level tests remain unimplemented.
+- Earlier repository inventory observations were superseded by current evidence for the foundation files and database QA suite.
 - API details beyond the approved account, balance, transfer, and history capabilities remain to be planned.
 
 ## Development workflow
@@ -83,4 +83,20 @@ Approvals apply to design, not implementation. Do not describe proposed or appro
 
 ## Stage 1 implementation status
 
-Stage 1 is authorized only as project and isolated PostgreSQL/Prisma foundation work. Prepared foundation work must not be reported as migrated or verified until the target databases have been identified and migration execution has produced evidence.
+Stage 1 covers the project and isolated PostgreSQL/Prisma foundation only. The following results come from earlier migration and QA records.
+The initial migration has been applied to both confirmed local databases. Both databases were up to date at the initial migration checkpoint.
+Explicit Prisma name mappings and an isolated `ledger_shadow` database are configured. Explicit `onDelete: Restrict` attributes align the optional sender and receiver relations with the migration and live PostgreSQL constraints. Prisma live drift and migration-history validation report no differences.
+Independent database QA executed 10 Stage 1 database tests, all passing. Stage 1 application behavior has not been implemented.
+The initial infrastructure records confirm least-privilege roles, cross-database isolation, loopback-only listeners and corrected shadow ownership for tables, enums and the ledger check function. Migration-history comparison found no differences. Independent post-remediation QA reported 10 of 10 tests passing. Independent database security review passed for both rollouts. On 2026-12-30 the Project Owner approved Stage 1 completion and temporarily accepted the six findings for trusted, local, simulated-money use only (Vitest UI, @vitest/mocker, Prisma, @prisma/config, effect and mysql2). Avoid Vitest UI, defer Prisma 8 and handle Vitest remediation in a separate future maintenance task.
+
+### Stage 1 integrity remediation
+
+On 2026-12-30 the owner approved the F1–F3 and S1 design in DECISIONS.md and Phase A file preparation. Posted transactions and entries must be immutable, with complete balanced entries checked at commit. Test migration deployment must verify its isolated target explicitly. On 2026-12-30 the owner accepted Phase A and approved Phase B. The forward migration and permission restrictions passed QA and security review on ledger_test. The owner accepted Phase B on 2026-12-30 and requested Phase C planning only. The owner subsequently approved Phase C execution under the safeguards in PROGRESS.md. Phase C passed independent QA and security review on ledger_dev. The owner accepted Phase C and authorized release of the operational pause. The coordinator released it with protections and permissions unchanged. Both databases have the protected ledger migration. Offline checks rose from 57/57 to 58/58 because QA added one regression check for bare PostgreSQL IP addresses without the /32 suffix. See PROGRESS.md for evidence and remaining risks. The owner approved a local checkpoint only. Upgrades, pushes and Stage 2 remain unapproved.
+
+### Historical remediation sequence (superseded)
+
+Windows socket permissions initially blocked loopback-only activation. The change was rolled back while shadow ownership remained unresolved.
+PostgreSQL service-manager control also requires elevated OS permissions. The server was restored through `pg_ctl`; no unrelated project disruption or database reset occurred.
+Administrative access was needed for the shadow ownership transfer. This required no database reset, migration or application changes.
+Administrator intervention restored loopback-only listeners on IPv4 and IPv6. At that point the three shadow tables still needed ownership changes.
+After the three shadow tables were transferred, the three enum types and `check_ledger_transaction` function still belonged to the administrator. The later transfer to `ledger_migrator` resolved this issue.
