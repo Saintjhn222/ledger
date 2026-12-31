@@ -4,7 +4,7 @@
 
 ## Project 2 scope
 
-The owner approved the User Accounts & Authentication plan and authorized Stage 2 only in the “Branching + Additive Database & Migration” request. Stage 2 adds storage for users, revocable sessions and customer ownership plus example settings. Argon2id login, HttpOnly SameSite=Lax cookies and authorization on ledger routes remain planned for a later stage.
+The owner accepted Stage 2 storage for users, revocable sessions and customer ownership. The Stage 3 request authorizes limited runtime grants, Argon2id authentication, HttpOnly SameSite=Lax cookies and tests for registration, login, logout and current user. Ledger routes remain unchanged until Stage 4 approval.
 
 ## Project 1 overview
 

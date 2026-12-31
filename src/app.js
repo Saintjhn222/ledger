@@ -1,5 +1,6 @@
 const express = require("express");
 const ledger = require("./ledger");
+const { authRouter } = require("./auth");
 const { ApiError, accountInput, transferInput, uuid, page, malformed } = require("./validation");
 
 function receipt(row) {
@@ -28,6 +29,7 @@ function publicError(error) {
 function createApp({ prisma }) {
   const app = express();
   app.disable("x-powered-by");
+  app.use(authRouter(prisma));
   app.use(express.json({ limit: "16kb" }));
 
   app.post("/accounts", async (req, res) => {

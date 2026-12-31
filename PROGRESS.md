@@ -2,11 +2,20 @@
 
 ## Current stage
 
-**Project 2 Stage 2 verified, awaiting owner acceptance.** The owner approved branching, additive database work, example settings and verification only. Created `feat/project-2-auth` from `4438043`. Correction count 0/3.
+**Project 2 Stage 3 reviewed, awaiting owner acceptance.** The owner accepted Stage 2 and authorized its checkpoint, limited runtime grants, authentication endpoints and tests. Stage 3 corrections 0/3. Ledger protection awaits Stage 4.
+
+- Database Engineer applied `prisma/operations/auth-runtime-grants.sql` to verified `ledger_dev`. Effective column permissions matched the script. All three migration checksums and seven enabled ledger triggers were preserved. No test database setup.
+- Installed argon2 0.45.3, cookie-parser 1.4.7 and express-rate-limit 8.7.6. Regenerated the local Prisma client.
+- Added POST /register, /login, /logout and GET /me. The developer captured six parameterized SQL statements with a mock Prisma adapter. Explicit queries avoid implicit createdAt writes and sessions.id reads outside the grants.
+- Independent QA and coordinator each ran `node test/auth.mjs` with 5 passed, 0 failed and 0 skipped. AC-01 through AC-07, AC-12, AC-13 and customer-only validation used HTTP, real Argon2id and simulated persistence. Security Reviewer approved within scope. Live PostgreSQL endpoint execution and HTTPS cookie behavior remain unverified.
+- Next seek owner acceptance and separate Stage 4 approval. Ledger routes still allow anonymous requests. Apply the customer check to persisted accounts before linking ownership because the foreign key alone permits equity.
+
+### Project 2 Stage 2 (accepted)
+
+Created `feat/project-2-auth` from `4438043` and committed Stage 2 as `93d355b`. Correction count 0/3.
 
 - Prisma validation and deployment to isolated `ledger_dev` passed for `20261231190000_add_user_sessions_and_account_ownership`. SHA-256 `400bfbd58662fe1ff12b3bd279857708832c7707dd11dda7015776bcfee53c25`. Test database unchanged.
 - Independent QA checked the files and reconciled deployment evidence. Security review passed AC-14 and AC-15 preservation. Both historical files match the checkpoint checkout, including required initial CRLF. All three recorded hashes match. Seven new indexes and three restrictive foreign keys verified. All seven ledger triggers stayed enabled with unchanged trigger and function definitions. No behavioral mutation tests or ledger regression suite run.
-- Stage 3 and least-privilege grants require approval. Runtime lacks SELECT and INSERT on the new tables and will need session revocation access. Enforce customer-only ownership and normalized email in application code.
 
 **Historical Project 1 checkpoint.** On 2026-12-31 the Project Owner accepted the reviewed local simulated-money application with its documented limitations and authorized a local Stage 2 checkpoint. Final correction count 1/3.
 

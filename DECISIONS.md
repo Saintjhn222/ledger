@@ -8,6 +8,12 @@ This log separates Project Owner-approved decisions from implementation status. 
 
 The owner's Project 2 Stage 2 request approved separate User, Session and AccountOwner models. A unique token digest identifies a session. The account primary key in AccountOwner permits one owner per account without rewriting existing accounts. Legacy accounts remain unassigned. Preserve Project 1 migrations and ledger triggers. Endpoint enforcement requires separate Stage 3 authorization.
 
+### Project 2 authentication endpoints
+
+The owner's Stage 3 request authorizes argon2, cookie-parser and express-rate-limit. Store only SHA-256 digests of random 32-byte tokens. Revoke sessions via revokedAt. Require the custom header and validate supplied origins on authentication POSTs. Existing ledger routes remain outside this stage.
+
+Under the same approval, ledger_app reads user identity and password hashes and inserts email and passwordHash. It reads session digests, user IDs, expiry and revocation, inserts digests, user IDs and expiry, and updates only revokedAt. It can read and insert ownership pairs for customer linking. Database defaults supply generated IDs and timestamps. See `prisma/operations/auth-runtime-grants.sql` for the verified development grants.
+
 ### Architecture and technology
 
 - **Decision:** Use Node.js and Express.js for a simple local application, PostgreSQL for persistence, and Prisma ORM as the primary database interaction layer. Parameterized raw SQL is allowed where necessary for integrity or concurrency safeguards.
