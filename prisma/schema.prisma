@@ -23,6 +23,43 @@ enum LedgerEntrySide {
   CREDIT
 }
 
+model User {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+
+  sessions   Session[]
+  ownerships AccountOwner[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime  @db.Timestamptz(6)
+  revokedAt DateTime? @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model AccountOwner {
+  accountId String @id @db.Uuid
+  userId    String @db.Uuid
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([userId])
+  @@map("account_owners")
+}
+
 model Account {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name      String
@@ -30,6 +67,7 @@ model Account {
   balance   BigInt?
   createdAt DateTime @default(now()) @db.Timestamptz(6)
 
+  ownership        AccountOwner?
   entries          LedgerEntry[]
   sentTransfers    LedgerTransaction[] @relation("Sender")
   receivedTransfers LedgerTransaction[] @relation("Receiver")

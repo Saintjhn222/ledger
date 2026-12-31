@@ -2,7 +2,13 @@
 
 ## Current stage
 
-**Stage 2 and Project 1 complete.** On 2026-12-31 the Project Owner explicitly accepted the reviewed local simulated-money application with its documented limitations and authorized a local Stage 2 checkpoint. Final correction count 1/3. No push or Project 2 work authorized.
+**Project 2 Stage 2 verified, awaiting owner acceptance.** The owner approved branching, additive database work, example settings and verification only. Created `feat/project-2-auth` from `4438043`. Correction count 0/3.
+
+- Prisma validation and deployment to isolated `ledger_dev` passed for `20261231190000_add_user_sessions_and_account_ownership`. SHA-256 `400bfbd58662fe1ff12b3bd279857708832c7707dd11dda7015776bcfee53c25`. Test database unchanged.
+- Independent QA checked the files and reconciled deployment evidence. Security review passed AC-14 and AC-15 preservation. Both historical files match the checkpoint checkout, including required initial CRLF. All three recorded hashes match. Seven new indexes and three restrictive foreign keys verified. All seven ledger triggers stayed enabled with unchanged trigger and function definitions. No behavioral mutation tests or ledger regression suite run.
+- Stage 3 and least-privilege grants require approval. Runtime lacks SELECT and INSERT on the new tables and will need session revocation access. Enforce customer-only ownership and normalized email in application code.
+
+**Historical Project 1 checkpoint.** On 2026-12-31 the Project Owner accepted the reviewed local simulated-money application with its documented limitations and authorized a local Stage 2 checkpoint. Final correction count 1/3.
 
 ### Previous milestone
 

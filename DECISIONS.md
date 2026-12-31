@@ -4,6 +4,10 @@ This log separates Project Owner-approved decisions from implementation status. 
 
 ## Approved decisions
 
+### Project 2 authentication storage
+
+The owner's Project 2 Stage 2 request approved separate User, Session and AccountOwner models. A unique token digest identifies a session. The account primary key in AccountOwner permits one owner per account without rewriting existing accounts. Legacy accounts remain unassigned. Preserve Project 1 migrations and ledger triggers. Endpoint enforcement requires separate Stage 3 authorization.
+
 ### Architecture and technology
 
 - **Decision:** Use Node.js and Express.js for a simple local application, PostgreSQL for persistence, and Prisma ORM as the primary database interaction layer. Parameterized raw SQL is allowed where necessary for integrity or concurrency safeguards.

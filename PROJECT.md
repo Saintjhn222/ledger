@@ -2,7 +2,11 @@
 
 **Project 1 complete.** The Project Owner accepted Stage 2 and the completed project on 2026-12-31 with the limitations documented in PROGRESS.md.
 
-## Overview
+## Project 2 scope
+
+The owner approved the User Accounts & Authentication plan and authorized Stage 2 only in the “Branching + Additive Database & Migration” request. Stage 2 adds storage for users, revocable sessions and customer ownership plus example settings. Argon2id login, HttpOnly SameSite=Lax cookies and authorization on ledger routes remain planned for a later stage.
+
+## Project 1 overview
 
 This is an educational ledger for simulated money. Its purpose is to help the project owner learn software engineering and AI agent collaboration. It is local-only and must not connect to real payment providers.
 
