@@ -63,7 +63,8 @@ test('Stage 5 authenticated ledger on isolated PostgreSQL', async t => {
       SELECT migration_name,checksum FROM public._prisma_migrations
       WHERE rolled_back_at IS NULL AND finished_at IS NOT NULL ORDER BY migration_name`)).rows;
     const expected = ['20261229210000_initial_ledger','20261230160000_protect_ledger_history',
-      '20261231190000_add_user_sessions_and_account_ownership'];
+      '20261231190000_add_user_sessions_and_account_ownership',
+      '20270101000000_add_payment_scheduler'];
     assert.deepEqual(migrations.map(row => row.migration_name), expected);
     for (const { migration_name, checksum } of migrations) {
       assert.equal(sha(readFileSync('prisma/migrations/' + migration_name + '/migration.sql')), checksum);

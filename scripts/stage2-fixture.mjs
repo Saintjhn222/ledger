@@ -69,10 +69,12 @@ async function connected(p,user,ro,action){
   }finally{await c.end()}
 }
 const migrations=['20261229210000_initial_ledger','20261230160000_protect_ledger_history',
-  '20261231190000_add_user_sessions_and_account_ownership'];
+  '20261231190000_add_user_sessions_and_account_ownership','20270101000000_add_payment_scheduler'];
 const checks=['5ae8dc227e8e1cba699b1788f07f419f761c67a190f2623a9c332a33cec19df4','04e42ae9db8db22926af1597786b9b334f4b28867ce4324bd65f69f3779abfda',
-  '400bfbd58662fe1ff12b3bd279857708832c7707dd11dda7015776bcfee53c25'];
-const dataTables=['account_owners','accounts','ledger_entries','ledger_transactions','sessions','users'];
+  '400bfbd58662fe1ff12b3bd279857708832c7707dd11dda7015776bcfee53c25',
+  '76559f81c08e2ee5209ec5d47a0ed523f9f3a8515a553c2b190222a15efbafd6'];
+const dataTables=['account_owners','accounts','attempts','ledger_entries','ledger_transactions',
+  'occurrences','schedules','sessions','users'];
 const baseline=path.join(temp,'baseline.json'),oidFile=path.join(temp,'oid.json');
 async function inspect(c,bootstrapped=false){
   const rows=async sql=>(await c.query(sql)).rows;
@@ -123,7 +125,7 @@ async function capture(){
     assert.deepEqual(await inspect(c),before);
     const sha=hash(fs.readFileSync(archive));
     save(baseline,{before,sha});
-    console.log('Verified empty dev, two migrations, seven triggers, no other clients or prepared transactions. Archive SHA',sha);
+    console.log('Verified empty dev, four migrations, seven triggers, no other clients or prepared transactions. Archive SHA',sha);
   });
 }
 if(import.meta.main && process.argv[2]==='capture'){
@@ -199,7 +201,9 @@ async function verify(){
   const p=pins();
   await connected(p,ownerRole,true,async c=>{
     const actual=await inspect(c),expected=load(baseline).before;
-    assert.equal((await c.query('SELECT 1 FROM public.users UNION ALL SELECT 1 FROM public.sessions UNION ALL SELECT 1 FROM public.account_owners LIMIT 1')).rowCount,0);
+    for(const table of dataTables) {
+      assert.equal((await c.query('SELECT 1 FROM public.'+table+' LIMIT 1')).rowCount,0);
+    }
     for(const k in expected){
       stage='parity '+k;
       assert.deepEqual(actual[k],expected[k]);

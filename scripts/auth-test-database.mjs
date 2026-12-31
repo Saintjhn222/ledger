@@ -7,10 +7,11 @@ import { createHash, randomUUID, randomBytes } from 'node:crypto';
 
 const env = dotenv.parse(readFileSync('.env'));
 const mode = process.argv[2] ?? 'inspect';
-assert(['inspect', 'grant', 'check'].includes(mode));
-const role = mode === 'check' ? 'ledger_app' : 'ledger_migrator';
-const url = new URL(mode === 'check' ? env.DATABASE_URL : env.TEST_MIGRATION_DATABASE_URL);
-assert(url.username === role && url.pathname === (mode === 'check' ? '/ledger_dev' : '/ledger_test'));
+assert(['inspect', 'grant', 'scheduler-grant', 'check', 'scheduler-check'].includes(mode));
+const runtimeProbe = mode === 'check' || mode === 'scheduler-check';
+const role = runtimeProbe ? 'ledger_app' : 'ledger_migrator';
+const url = new URL(runtimeProbe ? env.DATABASE_URL : env.TEST_MIGRATION_DATABASE_URL);
+assert(url.username === role && url.pathname === (runtimeProbe ? '/ledger_dev' : '/ledger_test'));
 assert(url.hostname === 'localhost' && url.port === '5432');
 const client = new pg.Client({
   host: '::1', database: 'ledger_test', port: 5432, user: role,
@@ -35,12 +36,13 @@ try {
   assert(pin.control);
   assert.equal((await query('SELECT system_identifier::text AS id FROM pg_catalog.pg_control_system()'))[0].id,'7723573707994057444');
   stage = 'inventory';
-  if (mode !== 'check') {
+  if (!runtimeProbe) {
     const history = await query(`SELECT migration_name,checksum,finished_at IS NOT NULL AND rolled_back_at IS NULL
       AND applied_steps_count=1 AS ok FROM public._prisma_migrations ORDER BY migration_name`);
     const names = ['20261229210000_initial_ledger','20261230160000_protect_ledger_history',
-      '20261231190000_add_user_sessions_and_account_ownership'];
-    assert(history.length===3 || (mode==='inspect' && history.length===2));
+      '20261231190000_add_user_sessions_and_account_ownership','20270101000000_add_payment_scheduler'];
+    assert(history.length===4 || (mode!=='scheduler-grant' && history.length===3)
+      || (mode==='inspect' && history.length===2));
     history.forEach(({migration_name,checksum,ok}, i) => {
       assert(ok && migration_name===names[i]);
       assert.equal(checksum,createHash('sha256').update(readFileSync('prisma/migrations/'+migration_name+'/migration.sql')).digest('hex'));
@@ -57,12 +59,21 @@ try {
     assert.equal(triggers.enabled,'7');
     console.log(triggers);
   }
+  if (mode==='scheduler-grant') {
+    stage='scheduler test grants';
+    const sql=readFileSync('prisma/operations/scheduler-test-grants.sql','utf8');
+    const runtime=readFileSync('prisma/operations/scheduler-runtime-grants.sql','utf8');
+    assert.equal(sql.slice(sql.indexOf('GRANT SELECT')).replaceAll('\r\n','\n'),
+      runtime.slice(runtime.indexOf('GRANT SELECT')).replaceAll('\r\n','\n'));
+    await client.query(sql);
+    console.log('scheduler test grants verified');
+  }
   if (mode==='grant') {
     stage='test grants';
     await client.query(readFileSync('prisma/operations/auth-test-grants.sql','utf8'));
     console.log('test grants verified');
   }
-  if (mode==='check') {
+  if (runtimeProbe) {
     stage='runtime permission probe';
     await query('BEGIN');
     try {
@@ -84,10 +95,35 @@ try {
       const [owner]=await query(`INSERT INTO public.account_owners("accountId","userId")
         VALUES($1,$2) RETURNING "accountId"`,[account.id,user.id]);
       assert.equal(owner.accountId,account.id);
+      if (mode==='scheduler-check') {
+        const [receiver]=await query("INSERT INTO public.accounts(name,kind,balance) VALUES ('QA','CUSTOMER',0) RETURNING id");
+        await query('INSERT INTO public.account_owners("accountId","userId") VALUES ($1,$2)',[receiver.id,user.id]);
+        const [schedule]=await query(`INSERT INTO public.schedules
+          ("ownerId","senderId","receiverId",amount,cadence,"startAt","nextDueAt")
+          VALUES ($1,$2,$3,1,'ONCE',now(),now()) RETURNING *`,[user.id,account.id,receiver.id]);
+        const id=randomUUID();
+        const [occurrence]=await query(`INSERT INTO public.occurrences
+          (id,"scheduleId","dueAt","idempotencyKey") VALUES ($1,$2,now(),$3) RETURNING *`,
+          [id,schedule.id,'scheduler:'+id]);
+        assert.equal(occurrence.attemptCount,0);
+        const [attempt]=await query(`INSERT INTO public.attempts ("occurrenceId","attemptNo",outcome,"errorCode")
+          VALUES ($1,1,'FAILED','QA') RETURNING *`,[id]);
+        assert.equal(attempt.occurrenceId,id);
+        const [failed]=await query(`UPDATE public.occurrences SET status='FAILED',"attemptCount"=1,
+          "nextAttemptAt"=NULL,"transactionId"=NULL WHERE id=$1 RETURNING *`,[id]);
+        assert.equal(failed.status,'FAILED');
+        const [completed]=await query(`UPDATE public.schedules SET status='COMPLETED',"nextDueAt"=NULL
+          WHERE id=$1 RETURNING *`,[schedule.id]);
+        assert.equal(completed.status,'COMPLETED');
+        const [acl]=await query(`SELECT has_any_column_privilege('public.attempts','UPDATE')
+          OR has_table_privilege('public.attempts','DELETE,TRUNCATE') AS mutable`);
+        assert.equal(acl.mutable,false);
+      }
     } finally {
       await query('ROLLBACK');
     }
     console.log('runtime insert, duplicate conflict, lookup, revocation, ownership RETURNING verified and rolled back');
+    if (mode==='scheduler-check') console.log('scheduler RETURNING, lifecycle updates and append-only grants verified and rolled back');
   }
 } catch (e) {
   console.error(stage, e.code || e.name);

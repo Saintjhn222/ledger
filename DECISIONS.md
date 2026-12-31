@@ -10,6 +10,8 @@ The owner's Stage 2 approval requires an end date for daily schedules, no next d
 
 The owner's Stage 3 request reserves `scheduler:<occurrenceId>` for worker transfers. A worker claims due work with SKIP LOCKED and uses nextAttemptAt as a 30-second lease. Lock the schedule, occurrence and then accounts in ID order. Recheck sender ownership and assigned customer status before replay or debit. Successful transfers and audit records commit together. After rollback, log failure separately after rechecking the occurrence and attempt number. Retry transient failures after 5, 30 and 120 seconds with four attempts maximum.
 
+The owner's Project 3 Stage 5 request authorizes the scheduler migration on ledger_test through ledger_migrator. Verify all four migration hashes and seven enabled ledger triggers, mirror the scheduler column grants exactly and keep attempts append-only. Exclude all nine application tables' data from fixture copies.
+
 ### Project 2 authentication storage
 
 The owner's Project 2 Stage 2 request approved separate User, Session and AccountOwner models. A unique token digest identifies a session. The account primary key in AccountOwner permits one owner per account without rewriting existing accounts. Legacy accounts remain unassigned. Preserve Project 1 migrations and ledger triggers. Endpoint enforcement requires separate Stage 3 authorization.

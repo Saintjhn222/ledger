@@ -2,11 +2,20 @@
 
 ## Current stage
 
-**Project 3 Stage 3 reviewed, awaiting owner acceptance.** The owner approved the Stage 2 checkpoint and Stage 3 core implementation with offline verification only. Stage 3 commit and live PostgreSQL QA await approval.
+**Project 3 Stage 5 reviewed, awaiting owner acceptance.** The owner accepted Stage 3 and authorized its checkpoint, isolated live verification, the Postman update and security audit. Stage 5 corrections 0/3. Stage 6 commit and push await approval.
+
+- Applied the scheduler migration as ledger_migrator to pinned ledger_test OID 16780. Four migration checksums matched. All seven ledger triggers remained enabled with an unchanged digest. Mirrored runtime column grants and verified INSERT and UPDATE RETURNING in rolled-back probes.
+- The coordinator ran independent QA's tests. Project 1 passed database integrity 10/10, authenticated ledger 13/13 and history protection 7/7. Project 2 passed 11/11. Counts include Node parent tests. Six offline suites passed 84/84.
+- Project 3 passed 8/8, bringing live results to 49/49. Ran `node test/scheduler-live.mjs` with STAGE5_QA_RUN=approved and SCHEDULER_QA_REAL_DELAYS=1 on idle ledger_test. Competing workers posted once. A child crashed before commit, a replacement reclaimed after 30 seconds and a post-commit restart did not duplicate payment. Injected PostgreSQL serialization failures exercised real 5, 30 and 120 second waits and separate attempt logs. Ownership changes, insufficient funds, lifecycle races, denied attempt updates and exact reconciliation passed. Synthetic fixtures remain on ledger_test. Independent security review approved Stage 5.
+- The temporary Node harness ran all 58 Postman requests against the test launcher with synthetic data, including an injected transient failure and retry inspection. The environment template was unchanged. Native Postman and archive restoration were not run.
+
+### Project 3 Stage 3 (accepted)
+
+Committed as `57bcc7c` on `feat/project-3-scheduler` under the Stage 5 authorization.
 
 - Added authenticated schedule routes, the manual key guard, UTC client sessions and a separate worker. Generated the local Prisma client. Offline SQL inspection found no grant mismatch, including RETURNING and the corrected occurrence update.
 - S3-01 resolved in correction 1/3. After rollback, failure logging checks claim identity, attempt number and absence of a receipt separately from execution eligibility. It preserves later pause, cancellation or schedule advancement. Independent security re-review approved the correction.
-- QA passed nine worker checks and 58 existing guard checks. The coordinator reran all six offline suites together. All 84 passed (15 new and 69 existing), zero skipped. Live query execution, concurrent locking and crash recovery remain unverified.
+- QA passed nine worker checks and 58 existing guard checks. The coordinator reran all six offline suites together. All 84 passed (15 new and 69 existing), zero skipped. Live checks were deferred to Stage 5.
 
 ### Project 3 Stage 2 (accepted)
 

@@ -4,7 +4,7 @@
 
 ## Project 3 scope
 
-The owner accepted Stage 2 and authorized the Stage 3 scheduler API, separate Node worker, manual key protection and offline verification. Authenticated users can create, list, inspect, pause, resume and cancel their one-time and daily UTC schedules. Resume skips missed dates. Cancellation is final. The Stage 3 commit and live QA require separate approval.
+The owner accepted Stage 3 and authorized Stage 5 live scheduler QA on isolated ledger_test, fixture safeguards, Postman updates and independent security review. Authenticated users can create, list, inspect, pause, resume and cancel their one-time and daily UTC schedules. Resume skips missed dates. Cancellation is final.
 
 ## Project 2 scope
 

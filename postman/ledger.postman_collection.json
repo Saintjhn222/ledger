@@ -1,8 +1,8 @@
 {
   "info": {
-    "name": "Two-User Ledger | Session and ownership QA",
+    "name": "Two-User Ledger | Sessions, ownership and scheduled payments",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Import the loopback environment and run the entire collection once, in order, in the desktop Collection Runner with cookies enabled and an empty cookie jar. Use only a separately approved isolated test server on http://127.0.0.1:3001. This writes two synthetic users, accounts and a transfer. Do not use a development server. Start with fresh 15-minute IP rate limits. The last login deliberately reaches 429. Set legacyAccountId to the UUID of an existing unassigned test customer to include both legacy checks. Otherwise those two requests are skipped. Credentials and account IDs are generated locally for this run. Do not save response bodies or export run logs."
+    "description": "Import the loopback environment and run the entire collection once, in order, in the desktop Collection Runner with cookies enabled and an empty cookie jar. Use only a separately approved isolated test server on http://127.0.0.1:3001. This writes two synthetic users, accounts a transfer and two schedules. Leave background workers stopped. The collection cancels both schedules. The retry history check validates every returned attempt. On a fresh run the history is empty unless a controlled transient failure is injected by the isolated QA harness. Do not use a development server. Start with fresh 15-minute IP rate limits. The last login deliberately reaches 429. Set legacyAccountId to the UUID of an existing unassigned test customer to include both legacy checks. Otherwise those two requests are skipped. Credentials and account IDs are generated locally for this run. Do not save response bodies or export run logs."
   },
   "auth": {
     "type": "noauth"
@@ -357,6 +357,32 @@
                   "  pm.response.to.have.status(401);",
                   "  pm.expect(pm.response.json().error).to.have.keys('code', 'message');",
                   "  pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Unauthenticated schedule list",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/schedules"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 | Unauthenticated schedule list', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "  const result = pm.response.json();",
+                  "  pm.expect(result.error).to.have.keys('code', 'message');",
                   "});"
                 ]
               }
@@ -842,7 +868,542 @@
       ]
     },
     {
-      "name": "03 | Transfer and authorized replay",
+      "name": "03 | Schedule lifecycle and payment history",
+      "item": [
+        {
+          "name": "Create daily payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "X-Ledger-Request",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"senderId\": \"{{aliceAccount}}\",\n  \"receiverId\": \"{{bobAccount}}\",\n  \"amount\": \"25\",\n  \"cadence\": \"DAILY\",\n  \"startAt\": \"{{dailyStart}}\",\n  \"endAt\": \"{{dailyEnd}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('dailyStart', new Date(Date.now() + 86400000).toISOString());",
+                  "pm.variables.set('dailyEnd', new Date(Date.now() + 259200000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 | Create daily payment', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const result = pm.response.json();",
+                  "  pm.expect(result.status).to.eql('ACTIVE');",
+                  "  pm.expect(result.amount).to.eql('25');",
+                  "  pm.expect(result.receiverId).to.eql(pm.variables.get('bobAccount'));",
+                  "  pm.variables.set('dailyId', result.id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Reject foreign sender",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "X-Ledger-Request",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"senderId\": \"{{bobAccount}}\",\n  \"receiverId\": \"{{aliceAccount}}\",\n  \"amount\": \"25\",\n  \"cadence\": \"DAILY\",\n  \"startAt\": \"{{dailyStart}}\",\n  \"endAt\": \"{{dailyEnd}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 | Reject foreign sender', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  const result = pm.response.json();",
+                  "  pm.expect(result.error).to.have.keys('code', 'message');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Only Alice schedules",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/schedules"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 | Only Alice schedules', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const result = pm.response.json();",
+                  "  pm.expect(result.schedules).to.have.lengthOf(1);",
+                  "  pm.expect(result.schedules[0].id).to.eql(pm.variables.get('dailyId'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Schedule write without CSRF header",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules/{{dailyId}}/pause"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 | Schedule write without CSRF header', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  const result = pm.response.json();",
+                  "  pm.expect(result.error).to.have.keys('code', 'message');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Schedule write with foreign origin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "http://127.0.0.1:3002"
+              },
+              {
+                "key": "X-Ledger-Request",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules/{{dailyId}}/pause"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 | Schedule write with foreign origin', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  const result = pm.response.json();",
+                  "  pm.expect(result.error).to.have.keys('code', 'message');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Pause daily payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "X-Ledger-Request",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules/{{dailyId}}/pause"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 | Pause daily payment', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const result = pm.response.json();",
+                  "  pm.expect(result.status).to.eql('PAUSED');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Resume future payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "X-Ledger-Request",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules/{{dailyId}}/resume"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 | Resume future payment', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const result = pm.response.json();",
+                  "  pm.expect(result.status).to.eql('ACTIVE');",
+                  "  pm.expect(result.nextDueAt).to.eql(pm.variables.get('dailyStart'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Cancel daily payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "X-Ledger-Request",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules/{{dailyId}}/cancel"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 | Cancel daily payment', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const result = pm.response.json();",
+                  "  pm.expect(result.status).to.eql('CANCELLED');",
+                  "  pm.expect(result.nextDueAt).to.eql(null);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Reject resume after cancellation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "X-Ledger-Request",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules/{{dailyId}}/resume"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 | Reject resume after cancellation', function () {",
+                  "  pm.response.to.have.status(409);",
+                  "  const result = pm.response.json();",
+                  "  pm.expect(result.error.code).to.eql('INVALID_TRANSITION');",
+                  "  pm.expect(result.error).to.have.keys('code', 'message');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Create one-time payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "X-Ledger-Request",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"senderId\": \"{{aliceAccount}}\",\n  \"receiverId\": \"{{bobAccount}}\",\n  \"amount\": \"25\",\n  \"cadence\": \"ONCE\",\n  \"startAt\": \"{{onceStart}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('onceStart', new Date(Date.now() + 5000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 | Create one-time payment', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const result = pm.response.json();",
+                  "  pm.expect(result.status).to.eql('ACTIVE');",
+                  "  pm.variables.set('onceId', result.id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Inspect occurrences and retry history",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/schedules/{{onceId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 | Inspect occurrences and retry history', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const result = pm.response.json();",
+                  "  pm.expect(result.id).to.eql(pm.variables.get('onceId'));",
+                  "  pm.expect(Array.isArray(result.occurrences)).to.be.true;",
+                  "  for (const item of result.occurrences) {",
+                  "    pm.expect(item.idempotencyKey).to.eql('scheduler:' + item.id);",
+                  "    pm.expect(item.attempts).to.have.lengthOf(item.attemptCount);",
+                  "    pm.expect(item.attemptCount <= 4).to.be.true;",
+                  "    item.attempts.forEach((attempt, i) => pm.expect(attempt.attemptNo).to.eql(i + 1));",
+                  "    if (item.status === 'RETRY') {",
+                  "      pm.expect(item.transactionId).to.eql(null);",
+                  "      pm.expect(Number.isFinite(Date.parse(item.nextAttemptAt))).to.be.true;",
+                  "      pm.expect(item.attempts[item.attemptCount - 1].outcome).to.eql('RETRY');",
+                  "    }",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Cancel one-time payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "X-Ledger-Request",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules/{{onceId}}/cancel"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 | Cancel one-time payment', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const result = pm.response.json();",
+                  "  pm.expect(result.status).to.eql('CANCELLED');",
+                  "  pm.expect(result.nextDueAt).to.eql(null);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Reject reserved scheduler key",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "X-Ledger-Request",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "scheduler:{{onceId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/transfers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"senderId\": \"{{aliceAccount}}\",\n  \"receiverId\": \"{{bobAccount}}\",\n  \"amount\": \"25\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 | Reject reserved scheduler key', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  const result = pm.response.json();",
+                  "  pm.expect(result.error.code).to.eql('INVALID_REQUEST');",
+                  "  pm.expect(result.error).to.have.keys('code', 'message');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 | Transfer and authorized replay",
       "item": [
         {
           "name": "Send 250 UGX to Bob",
@@ -1064,7 +1625,7 @@
       ]
     },
     {
-      "name": "04 | Bob verifies receipt",
+      "name": "05 | Bob verifies receipt",
       "item": [
         {
           "name": "Log in as bob",
@@ -1133,6 +1694,93 @@
                   "  pm.response.to.have.status(200);",
                   "  pm.expect(pm.response.json()).to.have.keys('id', 'email');",
                   "  pm.expect(pm.response.json().email).to.eql(pm.variables.get('bobEmail'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Bob cannot list Alice schedules",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/schedules"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 | Bob cannot list Alice schedules', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const result = pm.response.json();",
+                  "  pm.expect(result.schedules).to.have.lengthOf(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Bob cannot inspect Alice schedule",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/schedules/{{dailyId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 | Bob cannot inspect Alice schedule', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  const result = pm.response.json();",
+                  "  pm.expect(result.error).to.have.keys('code', 'message');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Bob cannot change Alice schedule",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "X-Ledger-Request",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules/{{dailyId}}/cancel"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 | Bob cannot change Alice schedule', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  const result = pm.response.json();",
+                  "  pm.expect(result.error).to.have.keys('code', 'message');",
                   "});"
                 ]
               }
@@ -1308,7 +1956,7 @@
       ]
     },
     {
-      "name": "05 | Login limit (run last on a fresh quota)",
+      "name": "06 | Login limit (run last on a fresh quota)",
       "item": [
         {
           "name": "Login request 4",
