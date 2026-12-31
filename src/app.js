@@ -29,29 +29,29 @@ function publicError(error) {
 function createApp({ prisma }) {
   const app = express();
   app.disable("x-powered-by");
-  app.use(authRouter(prisma));
-  app.use(express.json({ limit: "16kb" }));
+  const { router, protectedRoute } = authRouter(prisma);
+  app.use(router);
 
-  app.post("/accounts", async (req, res) => {
-    const { id, name, balance, createdAt } = await ledger.createAccount(prisma, accountInput(req.body));
+  app.post("/accounts", protectedRoute, async (req, res) => {
+    const { id, name, balance, createdAt } = await ledger.createAccount(prisma, accountInput(req.body), req.userId);
     res.status(201).json({ id, name, balance: balance.toString(), currency: "UGX", createdAt });
   });
 
-  app.get("/accounts/:id/balance", async (req, res) => {
-    const account = await ledger.customer(prisma, uuid(req.params.id));
+  app.get("/accounts/:id/balance", protectedRoute, async (req, res) => {
+    const account = await ledger.customer(prisma, uuid(req.params.id), req.userId);
     res.json({ accountId: account.id, balance: account.balance.toString(), currency: "UGX" });
   });
 
-  app.post("/transfers", async (req, res) => {
+  app.post("/transfers", protectedRoute, async (req, res) => {
     const keys = req.headersDistinct["idempotency-key"];
     if (keys?.length !== 1) malformed();
     const input = transferInput(req.body, keys[0]);
-    res.status(201).json(receipt(await ledger.transfer(prisma, input)));
+    res.status(201).json(receipt(await ledger.transfer(prisma, input, req.userId)));
   });
 
-  app.get("/accounts/:id/transactions", async (req, res) => {
+  app.get("/accounts/:id/transactions", protectedRoute, async (req, res) => {
     const accountId = uuid(req.params.id);
-    const { rows, nextCursor } = await ledger.history(prisma, accountId, page(req.query));
+    const { rows, nextCursor } = await ledger.history(prisma, accountId, page(req.query), req.userId);
     res.json({ accountId, transactions: rows.map((row) => ({ ...receipt(row), kind: row.kind })), nextCursor });
   });
 

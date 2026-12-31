@@ -14,6 +14,10 @@ The owner's Stage 3 request authorizes argon2, cookie-parser and express-rate-li
 
 Under the same approval, ledger_app reads user identity and password hashes and inserts email and passwordHash. It reads session digests, user IDs, expiry and revocation, inserts digests, user IDs and expiry, and updates only revokedAt. It can read and insert ownership pairs for customer linking. Database defaults supply generated IDs and timestamps. See `prisma/operations/auth-runtime-grants.sql` for the verified development grants.
 
+### Project 2 ledger authorization
+
+The owner's Stage 4 request requires a valid session for every ledger endpoint and the request header and origin checks for both ledger POSTs. Create customer accounts and their ownership links in one transaction. Only the owner may read balances and history or initiate and replay transfers. Another user's assigned customer account can receive funds. Equity and unassigned accounts are ineligible.
+
 ### Architecture and technology
 
 - **Decision:** Use Node.js and Express.js for a simple local application, PostgreSQL for persistence, and Prisma ORM as the primary database interaction layer. Parameterized raw SQL is allowed where necessary for integrity or concurrency safeguards.

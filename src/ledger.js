@@ -1,5 +1,6 @@
 const { verifyTarget } = require("./target");
 const { ApiError, MAX_UGX, malformed } = require("./validation");
+const { requireCustomerAccount } = require("./auth");
 
 const EQUITY_ID = "00000000-0000-4000-8000-000000000001";
 const readCommitted = { isolationLevel: "ReadCommitted" };
@@ -43,10 +44,14 @@ async function postEntries(tx, transactionId, debitId, creditId, amount) {
   ] });
 }
 
-function createAccount(prisma, { name, balance }) {
+function createAccount(prisma, { name, balance }, userId) {
   return prisma.$transaction(async (tx) => {
     const equity = await requireEquity(tx);
     const customer = await tx.account.create({ data: { name, kind: "CUSTOMER", balance } });
+    requireCustomerAccount(customer);
+    await tx.accountOwner.create({
+      data: { accountId: customer.id, userId }, select: { accountId: true },
+    });
     if (balance > 0n) {
       const opening = await tx.ledgerTransaction.create({
         data: { kind: "OPENING_BALANCE", senderId: null, receiverId: customer.id,
@@ -62,10 +67,30 @@ function unavailable() {
   throw new ApiError(404, "ACCOUNT_NOT_FOUND", "Customer account not found.");
 }
 
-async function customer(prisma, id) {
-  const row = await prisma.account.findFirst({ where: { id, kind: "CUSTOMER" } });
+function forbidden() {
+  throw new ApiError(403, "FORBIDDEN", "Request denied.");
+}
+
+async function assignedCustomer(prisma, id) {
+  const row = await prisma.account.findUnique({
+    where: { id },
+    select: { id: true, balance: true, kind: true, ownership: { select: { userId: true } } },
+  });
   if (!row) unavailable();
+  requireCustomerAccount(row);
+  if (!row.ownership) forbidden();
   return row;
+}
+
+async function customer(prisma, id, userId) {
+  const row = await assignedCustomer(prisma, id);
+  if (row.ownership.userId !== userId) forbidden();
+  return row;
+}
+
+async function authorizeTransfer(db, input, userId) {
+  await customer(db, input.senderId, userId);
+  await assignedCustomer(db, input.receiverId);
 }
 
 async function replay(db, input) {
@@ -81,8 +106,10 @@ async function replay(db, input) {
 
 class LostKeyRace extends Error {}
 
-async function postTransfer(tx, input) {
+async function postTransfer(tx, input, userId) {
   const { senderId, receiverId, amount, idempotencyKey } = input;
+  // The runtime role cannot change or delete an existing ownership link.
+  await authorizeTransfer(tx, input, userId);
   const original = await replay(tx, input);
   if (original) return original;
 
@@ -121,12 +148,13 @@ function retryable(error) {
   return error.code === "P2034" || state === "40001" || state === "40P01";
 }
 
-async function transfer(prisma, input) {
+async function transfer(prisma, input, userId) {
   for (let attempt = 1; ; attempt++) {
     try {
-      return await prisma.$transaction((tx) => postTransfer(tx, input), readCommitted);
+      return await prisma.$transaction((tx) => postTransfer(tx, input, userId), readCommitted);
     } catch (error) {
       if (error instanceof LostKeyRace) {
+        await authorizeTransfer(prisma, input, userId);
         const winner = await replay(prisma, input);
         if (winner) return winner;
         throw error;
@@ -136,8 +164,8 @@ async function transfer(prisma, input) {
   }
 }
 
-async function history(prisma, accountId, { limit, cursor }) {
-  await customer(prisma, accountId);
+async function history(prisma, accountId, { limit, cursor }, userId) {
+  await customer(prisma, accountId, userId);
   if (cursor) {
     const anchor = await prisma.ledgerTransaction.findFirst({
       where: { id: cursor, OR: [{ senderId: accountId }, { receiverId: accountId }] },

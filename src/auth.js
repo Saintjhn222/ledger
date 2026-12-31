@@ -110,14 +110,20 @@ function authRouter(prisma) {
     res.cookie(name, token, { ...cookie, maxAge: ttl }).json({ id: user.id, email: user.email });
   });
 
-  router.get("/me", guard, cookies, async (req, res) => {
+  async function authenticate(req, res, next) {
+    res.set("Cache-Control", "no-store");
     // A Prisma model lookup also selects sessions.id, outside the runtime grants.
     const [session] = await prisma.$queryRaw`
       SELECT "userId" FROM public.sessions
       WHERE "tokenHash" = ${tokenHash(req)} AND "revokedAt" IS NULL
         AND "expiresAt" > CURRENT_TIMESTAMP`;
     if (!session) throw unauthorized();
-    const user = await prisma.user.findUnique({ where: { id: session.userId }, select: publicUser });
+    req.userId = session.userId;
+    next();
+  }
+
+  router.get("/me", guard, cookies, authenticate, async (req, res) => {
+    const user = await prisma.user.findUnique({ where: { id: req.userId }, select: publicUser });
     if (!user) throw unauthorized();
     res.json(user);
   });
@@ -131,7 +137,7 @@ function authRouter(prisma) {
     if (count !== 1) throw unauthorized();
     res.clearCookie(name, cookie).status(204).end();
   });
-  return router;
+  return { router, protectedRoute: [cookies, authenticate, guard, json] };
 }
 
 module.exports = { authRouter, requireCustomerAccount };

@@ -84,11 +84,25 @@ async function suite(t,f){
     clients.push(p);
     return p;
   }
+  // Reuse one authenticated identity across independent clients and restarts.
+  // Each client still uses its own server and database connection.
+  let cookie;
   async function apiFor(prisma){
     const server=createApp({prisma}).listen(0,'127.0.0.1');
     servers.push(server);
     await once(server,'listening');
-    return request(server);
+    const http=request(server);
+    const post=path=>http.post(path).set('X-Ledger-Request','1');
+    if(!cookie){
+      const credentials={email:uuid()+'@example.test',password:uuid()};
+      await post('/register').send(credentials).expect(201);
+      const login=await post('/login').send(credentials).expect(200);
+      cookie=login.headers['set-cookie'][0].split(';')[0];
+    }
+    return {
+      get:path=>http.get(path).set('Cookie',cookie),
+      post:path=>post(path).set('Cookie',cookie)
+    };
   }
   const p=await connect(), q=await connect();
   const {host,port,database,oid,systemId}=f;
@@ -167,10 +181,11 @@ async function suite(t,f){
     await send(api,a,b,'1').expect(422);
     await send(api,a,c,'3').expect(409);
     for(const missing of [equity,uuid()]){
-      await api.get(endpoint(missing)).expect(404);
-      await api.get(endpoint(missing,'transactions')).expect(404);
-      await send(api,missing,a,'1').expect(404);
-      await send(api,a,missing,'1').expect(404);
+      const status=missing===equity?403:404;
+      await api.get(endpoint(missing)).expect(status);
+      await api.get(endpoint(missing,'transactions')).expect(status);
+      await send(api,missing,a,'1').expect(status);
+      await send(api,a,missing,'1').expect(status);
     }
     assert.deepEqual(await snapshot(p),before);
   });

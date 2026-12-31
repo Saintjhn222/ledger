@@ -2,13 +2,21 @@
 
 ## Current stage
 
-**Project 2 Stage 3 reviewed, awaiting owner acceptance.** The owner accepted Stage 2 and authorized its checkpoint, limited runtime grants, authentication endpoints and tests. Stage 3 corrections 0/3. Ledger protection awaits Stage 4.
+**Project 2 Stage 4 reviewed, awaiting owner acceptance.** The owner accepted Stage 3 and authorized its checkpoint, ledger protection and offline checks. Stage 4 corrections 0/3.
+
+- Protected all four ledger routes. Both POSTs use the request guard. Ownership creation shares the opening transaction. Sender and destination authorization precedes replay, including race recovery.
+- The developer inspected nine Prisma statements offline. All matched existing grants. All three migration files matched the checkpoint checkout byte for byte. No database, permission or trigger changes.
+- The coordinator ran QA's HTTP tests with `node --test test/auth.mjs test/ledger-auth.mjs` (11 passed, simulated persistence). QA ran 27 fixture and 31 migration guard checks (58 passed). AC-08 through AC-11 passed offline. Security Reviewer approved within scope.
+- Authenticated `test/stage2.mjs` passed syntax validation only. Stage 5 and isolated live setup need approval. The old fixture script expects two migrations and excludes only ledger row data. Update its schema checks and exclude users, sessions and ownership data before copying. Live permissions, locking, rollback and full regressions remain unverified.
+
+### Project 2 Stage 3 (accepted)
+
+Committed as `a3f0f0f` on `feat/project-2-auth`. Stage 3 corrections 0/3.
 
 - Database Engineer applied `prisma/operations/auth-runtime-grants.sql` to verified `ledger_dev`. Effective column permissions matched the script. All three migration checksums and seven enabled ledger triggers were preserved. No test database setup.
 - Installed argon2 0.45.3, cookie-parser 1.4.7 and express-rate-limit 8.7.6. Regenerated the local Prisma client.
 - Added POST /register, /login, /logout and GET /me. The developer captured six parameterized SQL statements with a mock Prisma adapter. Explicit queries avoid implicit createdAt writes and sessions.id reads outside the grants.
 - Independent QA and coordinator each ran `node test/auth.mjs` with 5 passed, 0 failed and 0 skipped. AC-01 through AC-07, AC-12, AC-13 and customer-only validation used HTTP, real Argon2id and simulated persistence. Security Reviewer approved within scope. Live PostgreSQL endpoint execution and HTTPS cookie behavior remain unverified.
-- Next seek owner acceptance and separate Stage 4 approval. Ledger routes still allow anonymous requests. Apply the customer check to persisted accounts before linking ownership because the foreign key alone permits equity.
 
 ### Project 2 Stage 2 (accepted)
 
