@@ -31,6 +31,7 @@ model User {
 
   sessions   Session[]
   ownerships AccountOwner[]
+  schedules  Schedule[]
 
   @@map("users")
 }
@@ -55,6 +56,8 @@ model AccountOwner {
 
   account Account @relation(fields: [accountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   user    User    @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  outgoingSchedules Schedule[] @relation("ScheduleSender")
+  incomingSchedules Schedule[] @relation("ScheduleReceiver")
 
   @@index([userId])
   @@map("account_owners")
@@ -88,6 +91,7 @@ model LedgerTransaction {
   sender   Account? @relation("Sender", fields: [senderId], references: [id], onDelete: Restrict, map: "ledger_transactions_sender_fkey")
   receiver Account? @relation("Receiver", fields: [receiverId], references: [id], onDelete: Restrict, map: "ledger_transactions_receiver_fkey")
   entries  LedgerEntry[]
+  occurrence Occurrence?
 
   @@index([senderId])
   @@index([receiverId])
@@ -107,4 +111,78 @@ model LedgerEntry {
   @@id([transactionId, accountId])
   @@index([accountId, transactionId])
   @@map("ledger_entries")
+}
+
+enum ScheduleCadence {
+  ONCE
+  DAILY
+}
+
+enum ScheduleStatus {
+  ACTIVE
+  PAUSED
+  CANCELLED
+  COMPLETED
+}
+
+enum OccurrenceStatus {
+  PENDING
+  RETRY
+  SUCCEEDED
+  FAILED
+}
+
+model Schedule {
+  id         String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId    String          @db.Uuid
+  senderId   String          @db.Uuid
+  receiverId String          @db.Uuid
+  amount     BigInt
+  cadence    ScheduleCadence
+  startAt    DateTime        @db.Timestamptz(6)
+  endAt      DateTime?       @db.Timestamptz(6)
+  nextDueAt  DateTime?       @db.Timestamptz(6)
+  status     ScheduleStatus  @default(ACTIVE)
+
+  owner       User         @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sender      AccountOwner @relation("ScheduleSender", fields: [senderId], references: [accountId], onDelete: Restrict, onUpdate: Restrict)
+  receiver    AccountOwner @relation("ScheduleReceiver", fields: [receiverId], references: [accountId], onDelete: Restrict, onUpdate: Restrict)
+  occurrences Occurrence[]
+
+  @@index([ownerId])
+  @@index([nextDueAt])
+  @@map("schedules")
+}
+
+model Occurrence {
+  id             String           @id @db.Uuid
+  scheduleId     String           @db.Uuid
+  dueAt          DateTime         @db.Timestamptz(6)
+  status         OccurrenceStatus @default(PENDING)
+  attemptCount   Int              @default(0)
+  nextAttemptAt  DateTime?        @db.Timestamptz(6)
+  idempotencyKey String           @unique
+  transactionId  String?          @unique @db.Uuid
+
+  schedule    Schedule           @relation(fields: [scheduleId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  transaction LedgerTransaction? @relation(fields: [transactionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  attempts    Attempt[]
+
+  @@unique([scheduleId, dueAt])
+  @@index([nextAttemptAt])
+  @@map("occurrences")
+}
+
+model Attempt {
+  id           String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  occurrenceId String           @db.Uuid
+  attemptNo    Int
+  outcome      OccurrenceStatus
+  errorCode    String?
+  createdAt    DateTime         @default(dbgenerated("CURRENT_TIMESTAMP")) @db.Timestamptz(6)
+
+  occurrence Occurrence @relation(fields: [occurrenceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([occurrenceId, attemptNo])
+  @@map("attempts")
 }

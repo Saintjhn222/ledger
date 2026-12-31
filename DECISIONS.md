@@ -4,6 +4,12 @@ This log separates Project Owner-approved decisions from implementation status. 
 
 ## Approved decisions
 
+### Project 3 scheduled payments
+
+The owner's Stage 2 approval requires an end date for daily schedules, no next due date after cancellation or completion, a four-attempt ceiling and append-only attempt records for ledger_app. PostgreSQL supplies the scheduling clock.
+
+Stage 3 must reserve the `scheduler:` prefix against manual transfers. After an aborted transfer transaction, record failure or retry in a separate transaction after locking and rechecking the occurrence and attempt number. Recheck sender ownership and assigned customer status before replay or debit.
+
 ### Project 2 authentication storage
 
 The owner's Project 2 Stage 2 request approved separate User, Session and AccountOwner models. A unique token digest identifies a session. The account primary key in AccountOwner permits one owner per account without rewriting existing accounts. Legacy accounts remain unassigned. Preserve Project 1 migrations and ledger triggers. Endpoint enforcement requires separate Stage 3 authorization.

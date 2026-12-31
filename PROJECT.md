@@ -2,6 +2,10 @@
 
 **Project 1 complete.** The Project Owner accepted Stage 2 and the completed project on 2026-12-31 with the limitations documented in PROGRESS.md.
 
+## Project 3 scope
+
+The owner approved the Scheduled Payment Simulator plan and authorized Stage 2 database work on ledger_dev only. One-time and daily UTC schedules produce individual payment occurrences with bounded retries and an append-only attempt history. The worker, API and isolated test database setup remain future work.
+
 ## Project 2 scope
 
 The owner accepted authentication storage, Argon2id login, revocable cookie sessions and Stage 4 ledger protection. The Stage 5 request authorizes isolated ledger_test setup, live regression testing, fixture updates, a loopback Postman collection and a security audit.

@@ -2,6 +2,13 @@
 
 ## Current stage
 
+**Project 3 Stage 2 reviewed, awaiting owner acceptance.** The owner approved the Stage 1 plan with four guardrails and authorized the development migration, restricted grants and example settings only. Branch `feat/project-3-scheduler` starts at `898ae0f`. Corrections 0/3.
+
+- Prisma validation and independent offline QA passed. Applied `20270101000000_add_payment_scheduler` as ledger_migrator to pinned ledger_dev. All four migration checksums matched. All seven enabled ledger triggers and their functions retained the same definitions.
+- Verified effective column grants from `prisma/operations/scheduler-runtime-grants.sql` and five zero-row RETURNING probes as ledger_app. Security Reviewer approved this scope. Stage 3 needs approval before generating the client and checking actual Prisma writes against protected defaults. No ledger_test access.
+
+### Project 2 checkpoint
+
 **Project 2 Stage 5 accepted.** The owner's Stage 6 request authorized the Stage 5 checkpoint and push of `feat/project-2-auth` to origin. The owner will prepare the master document separately. Stage 5 corrections 1/3.
 
 - The coordinator ran the Database Engineer's guarded scripts against PostgreSQL 19 on ::1 port 5432, ledger_test OID 16780. ledger_migrator deployed migration three. All three file hashes matched history. Seven enabled triggers retained the same definition digest. Five call reject_ledger_mutation(). The ledger_app runtime passed rolled-back insertion, duplicate, session and ownership probes. Development data was unchanged.
