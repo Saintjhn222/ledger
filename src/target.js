@@ -17,10 +17,12 @@ function developmentClient() {
   return createPrisma(url.href);
 }
 
-// Verify inside the transaction that will initialize the account. Only the
-// separate, independently inventoried QA cluster may supply alternate pins.
+// Verify inside the transaction. Development remains the default even during QA.
 async function verifyTarget(tx, pins = DEVELOPMENT) {
-  if (pins !== DEVELOPMENT && !(pins.host === "127.0.0.1" && pins.port === 55434 &&
+  const stage5 = process.env.STAGE5_QA_RUN === "approved" &&
+    pins.host === "::1" && pins.port === 5432 && pins.database === "ledger_test" &&
+    pins.oid === "16780" && pins.systemId === "7723573707994057444";
+  if (pins !== DEVELOPMENT && !stage5 && !(pins.host === "127.0.0.1" && pins.port === 55434 &&
       pins.database === "ledger_stage2_qa" && /^\d+$/.test(pins.oid) &&
       /^\d+$/.test(pins.systemId) && pins.systemId !== DEVELOPMENT.systemId)) {
     throw new Error("Invalid fixture inventory");

@@ -4,7 +4,7 @@
 
 ## Project 2 scope
 
-The owner accepted authentication storage and Stage 3 authentication endpoints with limited runtime grants, Argon2id and revocable cookie sessions. The Stage 4 request authorizes session checks on all ledger routes, atomic customer ownership, owner-only reads and sender authorization before transfer replay. Live test database setup requires separate approval.
+The owner accepted authentication storage, Argon2id login, revocable cookie sessions and Stage 4 ledger protection. The Stage 5 request authorizes isolated ledger_test setup, live regression testing, fixture updates, a loopback Postman collection and a security audit.
 
 ## Project 1 overview
 

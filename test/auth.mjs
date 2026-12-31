@@ -38,21 +38,24 @@ function fixture() {
       return sessions.filter(matches({ tokenHash: values[0], revokedAt: null, expiresAt: { gt: new Date() } }))
         .map(({ userId }) => ({ userId }));
     },
-    async $executeRaw(parts, userId, tokenHash, expiresAt) {
-      assert.match(parts[0], /INSERT INTO public.sessions \("userId", "tokenHash", "expiresAt"\)/);
-      sessions.push({ userId, tokenHash, expiresAt, revokedAt: null });
+    async $executeRaw(parts, ...values) {
+      const sql = parts.join('?').replace(/\s+/g, ' ').trim();
+      if (sql.startsWith('UPDATE public.sessions')) {
+        assert.equal(sql, 'UPDATE public.sessions SET "revokedAt" = CURRENT_TIMESTAMP WHERE "tokenHash" = ? AND "revokedAt" IS NULL AND "expiresAt" > CURRENT_TIMESTAMP');
+        const now = new Date();
+        const rows = sessions.filter(matches({tokenHash: values[0], revokedAt: null, expiresAt: { gt: now }}));
+        for (const row of rows) row.revokedAt = now;
+        return rows.length;
+      }
+      assert.equal(sql, `INSERT INTO public.sessions ("userId", "tokenHash", "expiresAt") VALUES (?::uuid, ?, CURRENT_TIMESTAMP + ?::int * INTERVAL '1 second')`);
+      const [userId,tokenHash,seconds] = values;
+      assert.equal(seconds,28800);
+      sessions.push({ userId, tokenHash, expiresAt: new Date(Date.now()+seconds*1000), revokedAt: null });
       return 1;
     },
     user: {
       async findUnique({ where, select }) {
         return project(users.find(matches(where)), select);
-      },
-    },
-    session: {
-      async updateMany({ where, data }) {
-        const rows = sessions.filter(matches(where));
-        for (const row of rows) Object.assign(row, data);
-        return { count: rows.length };
       },
     },
   };
@@ -119,6 +122,8 @@ test('login, session lookup, cookie flags, logout and replay', async () => {
   const expiry = session.expiresAt;
   session.expiresAt = new Date(0);
   await me().expect(401);
+  await post('/logout').set('Cookie', cookie).expect(401);
+  assert.equal(session.revokedAt, null);
   session.expiresAt = expiry;
   await api.post('/logout').set('Cookie', cookie).expect(403);
   await me().expect(200);

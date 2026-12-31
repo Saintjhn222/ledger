@@ -68,8 +68,11 @@ async function connected(p,user,ro,action){
     return await action(c);
   }finally{await c.end()}
 }
-const migrations=['20261229210000_initial_ledger','20261230160000_protect_ledger_history'];
-const checks=['5ae8dc227e8e1cba699b1788f07f419f761c67a190f2623a9c332a33cec19df4','04e42ae9db8db22926af1597786b9b334f4b28867ce4324bd65f69f3779abfda'];
+const migrations=['20261229210000_initial_ledger','20261230160000_protect_ledger_history',
+  '20261231190000_add_user_sessions_and_account_ownership'];
+const checks=['5ae8dc227e8e1cba699b1788f07f419f761c67a190f2623a9c332a33cec19df4','04e42ae9db8db22926af1597786b9b334f4b28867ce4324bd65f69f3779abfda',
+  '400bfbd58662fe1ff12b3bd279857708832c7707dd11dda7015776bcfee53c25'];
+const dataTables=['account_owners','accounts','ledger_entries','ledger_transactions','sessions','users'];
 const baseline=path.join(temp,'baseline.json'),oidFile=path.join(temp,'oid.json');
 async function inspect(c,bootstrapped=false){
   const rows=async sql=>(await c.query(sql)).rows;
@@ -92,7 +95,7 @@ async function inspect(c,bootstrapped=false){
   assert.deepEqual(roles[0].memberships,[]);
   stage='schema and ACL';
   const tables=await rows(`SELECT relname,pg_get_userbyid(relowner) AS owner,relacl::text AS acl FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r' ORDER BY relname COLLATE "C"`);
-  assert.deepEqual(tables.map(t=>t.relname),['_prisma_migrations','accounts','ledger_entries','ledger_transactions']);
+  assert.deepEqual(tables.map(t=>t.relname),['_prisma_migrations',...dataTables]);
   assert(tables.every(t=>t.owner===ownerRole));
   const columns=await rows("SELECT relname,attname,attacl::text AS acl FROM pg_attribute JOIN pg_class ON pg_class.oid=attrelid WHERE relnamespace='public'::regnamespace AND attacl IS NOT NULL ORDER BY relname,attname");
   const triggers=await rows("SELECT tgname,tgenabled,pg_get_triggerdef(t.oid) FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid WHERE relnamespace='public'::regnamespace AND NOT tgisinternal ORDER BY tgname");
@@ -111,10 +114,12 @@ async function capture(){
   await connected(dev,ownerRole,true,async c=>{
     const before=await inspect(c);
     run('pg_dump',['-w','-h',dev.host,'-p','5432','-U',ownerRole,'-d',dev.database,'-Fc','-f',archive,
-      '--exclude-table-data=public.accounts','--exclude-table-data=public.ledger_entries','--exclude-table-data=public.ledger_transactions'],
+      ...dataTables.map(table=>'--exclude-table-data=public.'+table)],
       {PGPASSWORD:password(dev,ownerRole),PGOPTIONS:'-c default_transaction_read_only=on'});
     const list=run('pg_restore',['--list',archive]);
-    assert(list.includes('TABLE DATA public _prisma_migrations ') && !/TABLE DATA public (accounts|ledger_entries|ledger_transactions) /.test(list));
+    // Only Prisma's migration history may carry rows into a disposable fixture.
+    const payloads=list.split(/\r?\n/).filter(line=>line.includes(' TABLE DATA '));
+    assert(payloads.length===1 && payloads[0].includes(' TABLE DATA public _prisma_migrations '));
     assert.deepEqual(await inspect(c),before);
     const sha=hash(fs.readFileSync(archive));
     save(baseline,{before,sha});
@@ -194,6 +199,7 @@ async function verify(){
   const p=pins();
   await connected(p,ownerRole,true,async c=>{
     const actual=await inspect(c),expected=load(baseline).before;
+    assert.equal((await c.query('SELECT 1 FROM public.users UNION ALL SELECT 1 FROM public.sessions UNION ALL SELECT 1 FROM public.account_owners LIMIT 1')).rowCount,0);
     for(const k in expected){
       stage='parity '+k;
       assert.deepEqual(actual[k],expected[k]);

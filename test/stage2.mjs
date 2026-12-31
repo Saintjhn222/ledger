@@ -6,6 +6,7 @@ import request from 'supertest';
 import { createPrisma } from '../src/prisma/client.js';
 import { createApp } from '../src/app.js';
 import { bootstrapEquity, requireEquity, reconcile } from '../src/ledger.js';
+import { stage5, pins as testPins, testUrl, configureHttp } from './stage5-target.mjs';
 
 const equity = '00000000-0000-4000-8000-000000000001';
 const max = '9223372036854775807';
@@ -63,7 +64,8 @@ async function pin(p,f){
     session_user::text login, host(inet_server_addr()) addr, inet_server_port() port,
     oid::text AS db_oid,system_identifier::text AS sys,pg_backend_pid() pid
     FROM pg_database CROSS JOIN pg_control_system() WHERE datname=current_database()`;
-  assert.ok(r.db==='ledger_stage2_qa' && r.addr==='127.0.0.1' && r.port===55434 &&
+  const target=stage5 ? testPins : {database:'ledger_stage2_qa',host:'127.0.0.1',port:55434};
+  assert.ok(r.db===target.database && r.addr===target.host && r.port===target.port &&
     r.sys===f.systemId && r.db_oid===f.oid && r.login==='ledger_app' && r.role_name===r.login);
   return r.pid;
 }
@@ -71,8 +73,12 @@ function override(target,props){
   return new Proxy(target,{get(obj,k){return Object.hasOwn(props,k)?props[k]:Reflect.get(obj,k,obj)}});
 }
 async function suite(t,f){
-  assert.ok(/^postgres(?:ql)?:\/\/ledger_app:[^@/?#\s]+@127\.0\.0\.1:55434\/ledger_stage2_qa$/.test(f.url));
-  assert.ok(f.systemId!=='7723573707994057444' && /^\d+$/.test(f.systemId) && /^\d+$/.test(f.oid));
+  if(stage5){
+    assert.ok(f.url===testUrl() && f.oid===testPins.oid && f.systemId===testPins.systemId);
+  }else{
+    assert.ok(/^postgres(?:ql)?:\/\/ledger_app:[^@/?#\s]+@127\.0\.0\.1:55434\/ledger_stage2_qa$/.test(f.url));
+    assert.ok(f.systemId!=='7723573707994057444' && /^\d+$/.test(f.systemId) && /^\d+$/.test(f.oid));
+  }
   const clients=[];
   const servers=[];
   t.after(async()=>{
@@ -115,7 +121,7 @@ async function suite(t,f){
   };
   await run('startup and concurrent idempotent bootstrap',async()=>{
     await assert.rejects(requireEquity({account:{findMany:async()=>[{id:equity,kind:'OPENING_EQUITY',balance:0n}]}}));
-    await assert.rejects(bootstrapEquity(p,{...pins,oid:'0'}),/identity mismatch/i);
+    await assert.rejects(bootstrapEquity(p,{...pins,oid:'0'}),stage5 ? /identity mismatch|invalid fixture inventory/i : /identity mismatch/i);
     if(!await p.account.count()){
       assert.equal(await p.ledgerTransaction.count(),0);
       assert.equal(await p.ledgerEntry.count(),0);
@@ -126,6 +132,8 @@ async function suite(t,f){
         await assert.rejects(requireEquity(tx));
         throw abort;
       }),e=>e===abort);
+    }else if(stage5){
+      await verifyBooks(p);
     }else{
       assert.equal(process.env.STAGE2_QA_REUSE,'approved','Initial fixture must be empty');
     }
@@ -325,10 +333,17 @@ async function suite(t,f){
     }),e=>e===abort);
     await verifyBooks(q);
   });
+  if(stage5) await api.post('/logout').expect(204);
 }
 
-test('Stage 2 disposable ledger',{skip:process.env.STAGE2_QA_RUN!=='approved'},async t=>{
+test(stage5?'Stage 2 on ledger_test':'Stage 2 disposable ledger',
+  {skip:!stage5 && process.env.STAGE2_QA_RUN!=='approved'},async t=>{
   try {
+    if(stage5){
+      configureHttp();
+      await suite(t,{...testPins,url:testUrl()});
+      return;
+    }
     const { withFixture } = await import('../scripts/stage2-fixture.mjs');
     await withFixture(f=>suite(t,f));
   } catch(error) {

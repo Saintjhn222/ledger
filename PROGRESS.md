@@ -2,12 +2,23 @@
 
 ## Current stage
 
-**Project 2 Stage 4 reviewed, awaiting owner acceptance.** The owner accepted Stage 3 and authorized its checkpoint, ledger protection and offline checks. Stage 4 corrections 0/3.
+**Project 2 Stage 5 accepted.** The owner's Stage 6 request authorized the Stage 5 checkpoint and push of `feat/project-2-auth` to origin. The owner will prepare the master document separately. Stage 5 corrections 1/3.
+
+- The coordinator ran the Database Engineer's guarded scripts against PostgreSQL 19 on ::1 port 5432, ledger_test OID 16780. ledger_migrator deployed migration three. All three file hashes matched history. Seven enabled triggers retained the same definition digest. Five call reject_ledger_mutation(). The ledger_app runtime passed rolled-back insertion, duplicate, session and ownership probes. Development data was unchanged.
+- S5-01 (medium, resolved). Two live runs returned 204 on expired logout and wrote revokedAt. The developer switched session creation and conditional logout to PostgreSQL time. Retesting proved expired sessions return 401 with no revocation and concurrent logout returns one 204 and one 401.
+- The coordinator executed QA's final live tests. Vitest database integrity 10/10, authenticated Stage 2 13/13, protected history 7/7 and Stage 5 11/11 including Node parent tests. AC-01 through AC-16 passed, including rollback, duplicate registration, competing transfers, pre-replay authorization and exact reconciliation. Offline HTTP 11/11 and QA fixture/migration guards 58/58 passed. Synthetic records remain in ledger_test.
+- To repeat live checks, run the Vitest database integrity file first. With STAGE5_QA_RUN=approved run test/stage2.mjs, test/ledger-history.phase-b.mjs and test/stage5-live.mjs sequentially using Node. The isolated fixture archive path now excludes all six application tables. No archive was restored.
+- With the same flag, node scripts/stage5-postman.mjs starts the test listener on 127.0.0.1 port 3001. Import both postman/ JSON files, set legacyAccountId from the listener output and run in order with a fresh cookie jar and rate limits. A temporary Node harness exercised all 41 requests and assertions. Native Postman and TLS negotiation were not exercised. Secure cookie issuance was checked in HTTPS configuration.
+- Independent Security Reviewer approved Stage 5 with no outstanding corrections.
+
+### Project 2 Stage 4 (accepted)
+
+The owner accepted Stage 4 and authorized checkpoint `fa952b8` on `feat/project-2-auth`. Stage 4 corrections 0/3.
 
 - Protected all four ledger routes. Both POSTs use the request guard. Ownership creation shares the opening transaction. Sender and destination authorization precedes replay, including race recovery.
 - The developer inspected nine Prisma statements offline. All matched existing grants. All three migration files matched the checkpoint checkout byte for byte. No database, permission or trigger changes.
 - The coordinator ran QA's HTTP tests with `node --test test/auth.mjs test/ledger-auth.mjs` (11 passed, simulated persistence). QA ran 27 fixture and 31 migration guard checks (58 passed). AC-08 through AC-11 passed offline. Security Reviewer approved within scope.
-- Authenticated `test/stage2.mjs` passed syntax validation only. Stage 5 and isolated live setup need approval. The old fixture script expects two migrations and excludes only ledger row data. Update its schema checks and exclude users, sessions and ownership data before copying. Live permissions, locking, rollback and full regressions remain unverified.
+- At the Stage 4 checkpoint, authenticated `test/stage2.mjs` had passed syntax validation only. Live permissions, locking, rollback and full regressions were deferred to Stage 5.
 
 ### Project 2 Stage 3 (accepted)
 

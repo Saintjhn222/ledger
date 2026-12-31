@@ -95,21 +95,27 @@ describe("Stage 1 database data integrity", () => {
   test("valid customer and opening-equity accounts are created", async () => {
     await begin();
     try {
-      await client.query(
+      const customers = await client.query(
         `INSERT INTO "accounts" ("name", "kind", "balance")
-         VALUES ($1, 'CUSTOMER', 1000), ($2, 'CUSTOMER', 0)`,
+         VALUES ($1, 'CUSTOMER', 1000), ($2, 'CUSTOMER', 0) RETURNING id`,
         ["QA Sender", "QA Receiver"]
       );
-      await client.query(
-        `INSERT INTO "accounts" ("name", "kind", "balance")
-         VALUES ($1, 'OPENING_EQUITY', NULL)`,
-        ["QA Equity"]
-      );
+      const reserved = "00000000-0000-4000-8000-000000000001";
+      const existing = await client.query("SELECT id, balance FROM accounts WHERE kind='OPENING_EQUITY'");
+      const addEquity = () => client.query(
+        `INSERT INTO accounts (id, name, kind, balance) VALUES ($1, 'QA Equity', 'OPENING_EQUITY', NULL)`, [reserved]);
+      if (!existing.rowCount) await addEquity();
+      else expect(existing.rows).toEqual([{ id: reserved, balance: null }]);
+      // The primary key prevents reuse of the reserved ID. Stage 2 tests
+      // the separate application check for equity under a different ID.
+      await client.query("SAVEPOINT duplicate_equity_id");
+      await expect(addEquity()).rejects.toMatchObject({ code: "23505" });
+      await client.query("ROLLBACK TO SAVEPOINT duplicate_equity_id");
       const result = await client.query(`
         SELECT kind, count(*)::text AS count
-        FROM "accounts" WHERE "name" LIKE 'QA %'
+        FROM "accounts" WHERE id = ANY($1::uuid[])
         GROUP BY kind ORDER BY kind
-      `);
+      `, [[reserved, ...customers.rows.map(row => row.id)]]);
       expect(result.rows).toEqual([
         { kind: "CUSTOMER", count: "2" },
         { kind: "OPENING_EQUITY", count: "1" }

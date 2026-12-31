@@ -18,6 +18,10 @@ Under the same approval, ledger_app reads user identity and password hashes and 
 
 The owner's Stage 4 request requires a valid session for every ledger endpoint and the request header and origin checks for both ledger POSTs. Create customer accounts and their ownership links in one transaction. Only the owner may read balances and history or initiate and replay transfers. Another user's assigned customer account can receive funds. Equity and unassigned accounts are ineligible.
 
+### Project 2 live verification
+
+The Stage 5 owner request authorizes deploying additive migrations as ledger_migrator on ledger_test and matching the limited ledger_app grants from development. Fixture copies must omit users, sessions and ownership alongside ledger rows. Keep synthetic owned accounts separate from unassigned and equity fixtures.
+
 ### Architecture and technology
 
 - **Decision:** Use Node.js and Express.js for a simple local application, PostgreSQL for persistence, and Prisma ORM as the primary database interaction layer. Parameterized raw SQL is allowed where necessary for integrity or concurrency safeguards.

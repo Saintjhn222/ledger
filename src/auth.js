@@ -103,10 +103,10 @@ function authRouter(prisma) {
     const fallback = await dummyHash;
     if (!await argon2.verify(user?.passwordHash ?? fallback, password) || !user) throw unauthorized();
     const token = randomBytes(32).toString("base64url");
-    const expiresAt = new Date(Date.now() + ttl);
+    // Use the database clock for creation, authorization and revocation.
     await prisma.$executeRaw`
       INSERT INTO public.sessions ("userId", "tokenHash", "expiresAt")
-      VALUES (${user.id}::uuid, ${digest(token)}, ${expiresAt})`;
+      VALUES (${user.id}::uuid, ${digest(token)}, CURRENT_TIMESTAMP + ${ttl / 1000}::int * INTERVAL '1 second')`;
     res.cookie(name, token, { ...cookie, maxAge: ttl }).json({ id: user.id, email: user.email });
   });
 
@@ -129,11 +129,10 @@ function authRouter(prisma) {
   });
 
   router.post("/logout", guard, json, cookies, async (req, res) => {
-    const now = new Date();
-    const { count } = await prisma.session.updateMany({
-      where: { tokenHash: tokenHash(req), revokedAt: null, expiresAt: { gt: now } },
-      data: { revokedAt: now },
-    });
+    const count = await prisma.$executeRaw`
+      UPDATE public.sessions SET "revokedAt" = CURRENT_TIMESTAMP
+      WHERE "tokenHash" = ${tokenHash(req)} AND "revokedAt" IS NULL
+        AND "expiresAt" > CURRENT_TIMESTAMP`;
     if (count !== 1) throw unauthorized();
     res.clearCookie(name, cookie).status(204).end();
   });

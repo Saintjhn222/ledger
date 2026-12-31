@@ -14,6 +14,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import pg from "pg";
 import { connectFixture } from "./fixture-guard.mjs";
+import { stage5, connectTest } from "./stage5-target.mjs";
 
 async function refused(client, sql, values, code) {
   await client.query("BEGIN");
@@ -31,10 +32,12 @@ const transfer = `INSERT INTO ledger_transactions
 const entry = `INSERT INTO ledger_entries ("transactionId","accountId",side,amount)
   VALUES ($1,$2,$3,$4)`;
 
-test("disposable fixture: F1–F3 commit, rollback and protected history", async t => {
-  const owner = await connectFixture("ledger_migrator", process.env.LEDGER_QA_OWNER_URL, process.env, pg.Client);
+test("F1–F3 commit, rollback and protected history", async t => {
+  const owner = stage5 ? await connectTest("ledger_migrator") :
+    await connectFixture("ledger_migrator", process.env.LEDGER_QA_OWNER_URL, process.env, pg.Client);
   t.after(() => owner.end());
-  const app = await connectFixture("ledger_test_user", process.env.LEDGER_QA_RUNTIME_URL, process.env, pg.Client);
+  const app = stage5 ? await connectTest("ledger_app") :
+    await connectFixture("ledger_test_user", process.env.LEDGER_QA_RUNTIME_URL, process.env, pg.Client);
   t.after(() => app.end());
   const { rows } = await owner.query(`
     SELECT EXISTS(SELECT FROM _prisma_migrations
@@ -44,14 +47,19 @@ test("disposable fixture: F1–F3 commit, rollback and protected history", async
         AND conname='ledger_entries_transaction_fkey' AND confdeltype='r') AS restricted,
       EXISTS(SELECT FROM accounts) OR EXISTS(SELECT FROM ledger_transactions)
         OR EXISTS(SELECT FROM ledger_entries) AS occupied`);
-  assert.deepEqual(rows, [{ migrated: true, restricted: true, occupied: false }]);
+  assert.deepEqual(rows, [{ migrated: true, restricted: true, occupied: stage5 }]);
 
-  const [a, b, equity, first, opening, key] = Array.from({ length: 6 }, () => randomUUID());
+  const [a, b, first, opening, key] = Array.from({ length: 5 }, () => randomUUID());
+  const equity = stage5 ? "00000000-0000-4000-8000-000000000001" : randomUUID();
+  if (stage5) {
+    const existing = await owner.query("SELECT id FROM accounts WHERE kind='OPENING_EQUITY'");
+    assert.deepEqual(existing.rows, [{ id: equity }], "Run Stage 2 bootstrap first");
+  }
   await app.query("BEGIN");
   try {
+    if (!stage5) await app.query("INSERT INTO accounts (id,name,kind,balance) VALUES ($1,'QA equity','OPENING_EQUITY',NULL)", [equity]);
     await app.query(`INSERT INTO accounts (id,name,kind,balance) VALUES
-      ($1,'QA A','CUSTOMER',0), ($2,'QA B','CUSTOMER',$4),
-      ($3,'QA equity','OPENING_EQUITY',NULL)`, [a,b,equity,amount]);
+      ($1,'History A','CUSTOMER',0), ($2,'History B','CUSTOMER',$3)`, [a,b,amount]);
     await app.query(`INSERT INTO ledger_transactions (id,kind,"receiverId",amount)
       VALUES ($1,'OPENING_BALANCE',$2,$3)`, [opening,a,amount]);
     await app.query(entry, [opening,equity,"DEBIT",amount]);
@@ -71,7 +79,7 @@ test("disposable fixture: F1–F3 commit, rollback and protected history", async
       ORDER BY t.id,e.side`)).rows;
   }
   const posted = await snapshot();
-  assert.equal(posted.length, 4);
+  assert.equal((stage5 ? posted.filter(row => row.id === first || row.id === opening) : posted).length, 4);
   assert.deepEqual(posted.filter(row => row.id === first), [
     { id:first, idempotencyKey:key, accountId:a, amount, side:"DEBIT" },
     { id:first, idempotencyKey:key, accountId:b, amount, side:"CREDIT" },
