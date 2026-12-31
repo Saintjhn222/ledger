@@ -1,5 +1,7 @@
 # Two-User Ledger
 
+**Project 1 complete.** The Project Owner accepted Stage 2 and the completed project on 2026-12-31 with the limitations documented in PROGRESS.md.
+
 ## Overview
 
 This is an educational ledger for simulated money. Its purpose is to help the project owner learn software engineering and AI agent collaboration. It is local-only and must not connect to real payment providers.
@@ -41,7 +43,7 @@ The first planning inventory found no manifest. Stage 1 subsequently added the m
 
 ## Approved architecture and database design
 
-**Status: approved design; database foundation implemented and independently tested; application behavior remains unimplemented.**
+Both stages passed independent QA and security review within the approved local scope. See PROGRESS.md for execution evidence.
 
 The local Express application will provide account creation, balance viewing, transfers, and transaction-history access. Prisma will handle normal database access. A transfer will run all related balance updates and ledger writes in one PostgreSQL transaction.
 
@@ -61,9 +63,22 @@ For transfers, the design uses one Prisma interactive transaction. It checks ide
 
 - Simulated money only; no payment-provider integrations.
 - Local application; authentication is not included.
-- The database foundation schema, constraints, migration and isolated database setup are implemented and migration-verified. Application transfer logic and application-level tests remain unimplemented.
+- The database foundation schema, constraints, migration and isolated database setup are implemented and migration-verified.
 - Earlier repository inventory observations were superseded by current evidence for the foundation files and database QA suite.
-- API details beyond the approved account, balance, transfer, and history capabilities remain to be planned.
+- The local API accepts decimal strings for all monetary values. Authentication and real payment integrations remain outside scope.
+
+## Stage 2 local API
+
+On 2026-12-31 the Project Owner approved the minimal Express service and independent verification. Use Node 24.22.3 (the tested runtime), the existing generated Prisma client and PostgreSQL. Bind only to loopback. Use a dedicated runtime role. Keep the development URL in the ignored .env file. Never use a migration login for application requests.
+
+- POST /accounts accepts name and openingBalance. A zero balance needs no posting. A positive balance and its equity debit and customer credit commit with the account. This endpoint has no retry key. Check the result before resubmitting after an ambiguous failure.
+- GET /accounts/:id/balance returns the customer balance and currency.
+- POST /transfers accepts senderId, receiverId and amount. Provide an Idempotency-Key header of 1–255 visible ASCII characters without spaces. Keep the same key for retries. Matching payloads return the original receipt. Changed payloads conflict.
+- GET /accounts/:id/transactions returns opening and transfer history ordered newest first. Pass nextCursor as cursor to continue. The page limit defaults to 20 and ranges from 1 to 100.
+
+Amounts use unsigned base-ten strings up to 9223372036854775807 with no leading zeros except zero itself. Only opening balances can be zero. UUIDs identify accounts. The service excludes system accounts from customer routes.
+
+After client generation, the approved one-time setup command is `node scripts/bootstrap-equity.js`. It verifies development identity and serializes cooperating initializers. Run `node scripts/reconcile.js` for a read-only comparison of customer balances and ledger postings. Start the API with `node src/server.js`. The development identity pins are specific to this installation. Verify new targets independently before adapting them.
 
 ## Development workflow
 
@@ -86,12 +101,12 @@ Approvals apply to design, not implementation. Do not describe proposed or appro
 Stage 1 covers the project and isolated PostgreSQL/Prisma foundation only. The following results come from earlier migration and QA records.
 The initial migration has been applied to both confirmed local databases. Both databases were up to date at the initial migration checkpoint.
 Explicit Prisma name mappings and an isolated `ledger_shadow` database are configured. Explicit `onDelete: Restrict` attributes align the optional sender and receiver relations with the migration and live PostgreSQL constraints. Prisma live drift and migration-history validation report no differences.
-Independent database QA executed 10 Stage 1 database tests, all passing. Stage 1 application behavior has not been implemented.
+Independent database QA executed 10 Stage 1 database tests, all passing. Application work was deferred to Stage 2.
 The initial infrastructure records confirm least-privilege roles, cross-database isolation, loopback-only listeners and corrected shadow ownership for tables, enums and the ledger check function. Migration-history comparison found no differences. Independent post-remediation QA reported 10 of 10 tests passing. Independent database security review passed for both rollouts. On 2026-12-30 the Project Owner approved Stage 1 completion and temporarily accepted the six findings for trusted, local, simulated-money use only (Vitest UI, @vitest/mocker, Prisma, @prisma/config, effect and mysql2). Avoid Vitest UI, defer Prisma 8 and handle Vitest remediation in a separate future maintenance task.
 
 ### Stage 1 integrity remediation
 
-On 2026-12-30 the owner approved the F1–F3 and S1 design in DECISIONS.md and Phase A file preparation. Posted transactions and entries must be immutable, with complete balanced entries checked at commit. Test migration deployment must verify its isolated target explicitly. On 2026-12-30 the owner accepted Phase A and approved Phase B. The forward migration and permission restrictions passed QA and security review on ledger_test. The owner accepted Phase B on 2026-12-30 and requested Phase C planning only. The owner subsequently approved Phase C execution under the safeguards in PROGRESS.md. Phase C passed independent QA and security review on ledger_dev. The owner accepted Phase C and authorized release of the operational pause. The coordinator released it with protections and permissions unchanged. Both databases have the protected ledger migration. Offline checks rose from 57/57 to 58/58 because QA added one regression check for bare PostgreSQL IP addresses without the /32 suffix. See PROGRESS.md for evidence and remaining risks. The owner approved a local checkpoint only. Upgrades, pushes and Stage 2 remain unapproved.
+On 2026-12-30 the owner approved the F1–F3 and S1 design in DECISIONS.md and Phase A file preparation. Posted transactions and entries must be immutable, with complete balanced entries checked at commit. Test migration deployment must verify its isolated target explicitly. On 2026-12-30 the owner accepted Phase A and approved Phase B. The forward migration and permission restrictions passed QA and security review on ledger_test. The owner accepted Phase B on 2026-12-30 and requested Phase C planning only. The owner subsequently approved Phase C execution under the safeguards in PROGRESS.md. Phase C passed independent QA and security review on ledger_dev. The owner accepted Phase C and authorized release of the operational pause. The coordinator released it with protections and permissions unchanged. Both databases have the protected ledger migration. Offline checks rose from 57/57 to 58/58 because QA added one regression check for bare PostgreSQL IP addresses without the /32 suffix. See PROGRESS.md for evidence and remaining risks. The owner later approved the Stage 1 push and separate configuration follow-ups.
 
 ### Historical remediation sequence (superseded)
 

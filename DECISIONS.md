@@ -23,14 +23,14 @@ This log separates Project Owner-approved decisions from implementation status. 
 - **Decision:** Use `Account`, `LedgerTransaction`, and `LedgerEntry` entities. Accounts have UUID identifiers, display names, account kinds (`CUSTOMER` or `OPENING_EQUITY`), customer balances, and timestamps. Transactions have UUID identifiers, kinds (`TRANSFER` or `OPENING_BALANCE`), timestamps, and unique idempotency keys for transfers. Entries reference one transaction and account, have a debit/credit side and positive `BIGINT` amount, and are unique per transaction/account.
 - **Reason:** This represents balances and auditable double-entry history while preserving transaction identity.
 - **Alternatives considered:** Not recorded.
-- **Approval status:** Database design approved by the Project Owner on 2026-12-29. The database foundation schema was subsequently migrated and tested; application behavior remains unimplemented.
+- **Approval status:** Database design approved by the Project Owner on 2026-12-29. The database foundation schema was subsequently migrated and tested.
 
 ### Opening balances and transfer entries
 
 - **Decision:** Record a positive opening balance as a debit to the opening-equity system account and a credit to the customer account; zero opening balances need no ledger transaction. Each transfer records equal debit and credit entries, debiting the sender and crediting the receiver.
 - **Reason:** Both opening funds and transfers are represented in balanced, auditable entries.
 - **Alternatives considered:** Not recorded.
-- **Approval status:** Database design approved by the Project Owner on 2026-12-29. Database table and constraint foundation is implemented; application transfer behavior remains unimplemented and unverified.
+- **Approval status:** Database design approved by the Project Owner on 2026-12-29. Database table and constraint foundation is implemented.
 
 ### Integrity, atomicity, concurrency, and idempotency
 
@@ -38,7 +38,7 @@ This log separates Project Owner-approved decisions from implementation status. 
 - **Approved design:** Use database foreign keys and uniqueness constraints, enforce non-negative customer balances and positive ledger entries, and use a deferred PostgreSQL constraint trigger to enforce exactly two balanced entries and valid account roles per transaction. Process each transfer in one Prisma interactive transaction; lock the involved account rows with parameterized `SELECT ... FOR UPDATE` in consistent account-ID order, update balances and insert ledger records as one commit-or-rollback unit. Use the idempotency uniqueness constraint and payload comparison to handle concurrent retries. Reconcile cached balances against ledger-derived balances.
 - **Reason:** These safeguards preserve balances and audit records on failure, prevent duplicate processing, and serialize changes to the same accounts.
 - **Alternatives considered:** Ordinary `CHECK` constraints cannot enforce cross-row sums or counts. Other transaction strategies were not recorded.
-- **Approval status:** Database design approved by the Project Owner on 2026-12-29. Database-level constraints and migration were implemented and QA-tested; application transaction logic remains unimplemented.
+- **Approval status:** Database design approved by the Project Owner on 2026-12-29. Database-level constraints and migration were implemented and QA-tested.
 
 ## Workflow decision
 
@@ -64,9 +64,19 @@ On 2026-12-30 the Project Owner approved documentation reconciliation, six nativ
 
 On 2026-12-30 the Project Owner explicitly authorized automatic parent-led specialist transfers within approved tasks to reduce repeated confirmations. QA and security share three correction rounds per task before escalation. Independent reviews, distributed records, execution safeguards and owner decision gates remain in force.
 
+## Stage 2 approval — 2026-12-31
+
+The Project Owner approved the proposed four local endpoints, the Prisma compatibility fix using existing packages, opening-equity bootstrap, application transactions, reconciliation, disposable QA, verified cleanup and independent review.
+
+On 2026-12-31 the Project Owner explicitly accepted final completion of Stage 2 and Project 1 with the documented limitations and authorized local checkpoint commits only. This approval excludes remote publication, upgrades, database or permission changes and Project 2.
+
+The JavaScript client loads the generated TypeScript ESM modules through a temporary Node loader restricted to Prisma's generated directory. The factory takes an explicit connection string so tests can inject only the approved disposable client. Use decimal strings at JSON boundaries, BigInt in application code and exact PostgreSQL aggregates for reconciliation.
+
+Use a transaction-scoped advisory lock and reserved UUID for opening equity. The application refuses an ambiguous system account. The lock coordinates cooperating initializers only. No singleton schema constraint was added. Transfer retries compare normalized customer IDs and the exact amount after acquiring ordered locks. A lost race on the unique key rolls back balance changes before retrieving the original transaction.
+
 ## Verification status
 
-Application behavior remains unimplemented. The latest recorded evidence covers migration, drift resolution, role isolation, listener remediation, shadow ownership and independent database QA. Independent database security review passed. Offline checks rose from 57/57 to 58/58 because QA added one regression check for bare PostgreSQL IP addresses without the /32 suffix. The owner approved archive and backup ignore rules and local checkpoint commits only. No dependency upgrade, push or Stage 2 work is authorized.
+The Stage 1 evidence covers migration, drift resolution, role isolation, listener remediation, shadow ownership and independent database QA. Independent database security review passed. Offline checks rose from 57/57 to 58/58 because QA added one regression check for bare PostgreSQL IP addresses without the /32 suffix. The owner subsequently approved the Stage 1 push, placeholder template and migration line-ending rules. Stage 2 has a separate authorization above.
 
 ## Stage 1 implementation evidence
 
@@ -94,4 +104,4 @@ Application behavior remains unimplemented. The latest recorded evidence covers 
 - Independent post-remediation QA rerun passed 10 database tests, including isolation and cleanup checks.
 - PostgreSQL service-manager Restart/Start control was blocked by OS permissions. The server was restored with `pg_ctl`; dependency upgrades remain unapproved.
 - Historical prerequisite resolved. Administrative access was needed for the three shadow table transfers recorded above. No credential was reconstructed or exposed.
-- Database migration and role/network remediation do not authorize application implementation or Stage 2.
+- Stage 1 authorization was limited to the database foundation.

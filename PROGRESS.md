@@ -2,6 +2,10 @@
 
 ## Current stage
 
+**Stage 2 and Project 1 complete.** On 2026-12-31 the Project Owner explicitly accepted the reviewed local simulated-money application with its documented limitations and authorized a local Stage 2 checkpoint. Final correction count 1/3. No push or Project 2 work authorized.
+
+### Previous milestone
+
 **Stage 1 database foundation — complete.** The owner accepted Phases A, B and C and authorized release of the operational writer pause. The coordinator released it without changing database controls. On 2026-12-30 the Project Owner approved Stage 1 completion and temporarily accepted the six findings for trusted, local, simulated-money use only (Vitest UI, @vitest/mocker, Prisma, @prisma/config, effect and mysql2). Avoid Vitest UI, defer Prisma 8 and handle Vitest remediation in a separate future maintenance task.
 
 ## Historical evidence in execution order
@@ -65,7 +69,7 @@ Earlier findings describe conditions at the time of each check. Later remediatio
 - Independent cleanup verification found zero QA records in `ledger_dev`, `ledger_test` or `ledger_shadow`.
 - No migration, dependency, reset or destructive operation was performed during this continuation.
 
-These results cover database foundation work. No application behavior has been implemented.
+These results cover database foundation work. At that checkpoint no application behavior had been implemented.
 
 ## Codex workflow migration on 2026-12-30
 
@@ -81,12 +85,10 @@ These results cover database foundation work. No application behavior has been i
 ## Review status
 - Stage 1: database role, listener and migration remediations are verified; prior QA passed within its scope. The initial review required changes. The owner approved the design on 2026-12-30. The owner accepted Phase A and approved Phase B on 2026-12-30. The owner subsequently accepted Phases B and C. See the closeout assessment below.
 
-## Pending work
+## Future maintenance
 
 1. Revisit the accepted risks before expanding access.
 2. Obtain separate approval before changing dependencies or pushing.
-3. Keep Stage 2 pending explicit authorization.
-
 
 Engineering agents distribute routine documentation within their existing tasks where authorised. The Documentation Engineer periodically audits and consolidates the records.
 
@@ -94,8 +96,8 @@ Engineering agents distribute routine documentation within their existing tasks 
 
 - The repository now contains the Prisma foundation, migration SQL and reusable database QA tests.
 - The initial migration was verified on both local databases. Ledger protections passed Phase B on ledger_test and Phase C on ledger_dev.
-- Application transfer behavior, concurrent overspending, insufficient-funds handling and idempotency payload comparison remain unimplemented and unverified.
-- API details beyond the approved account creation, balance viewing, transfer, and history capabilities remain to be planned.
+- See Stage 2 evidence below for application verification.
+- The four Stage 2 endpoints are documented in PROJECT.md.
 - `DATABASE_URL`, `TEST_DATABASE_URL` and `SHADOW_DATABASE_URL` are configured in ignored local environment variables. Credential values are not recorded.
 - The closeout assessment below covers the latest audit evidence and the advertised remote history. Dependency remediation remains unapproved.
 - The five approved name mappings remain applied.
@@ -234,9 +236,20 @@ On 2026-12-30 the owner explicitly approved the documented Phase C setup, backup
 - No temporary credential file was found in the repository inventory. The persistent .env is ignored and untracked. ZIP contents were inspected without extraction. No credential patterns flagged. No changes to Git tracking or ignore rules. The 41 paths include four Phase C files. Hold scripts/phase-c-inventory.mjs, scripts/phase-c.mjs, prisma/operations/phase-c-fixture-grants.sql and test/phase-c.mjs together for portability review because they rely on specific local identities or a disposed fixture.
 - Other limitations include an empty source database, no actual recovery cutover, an operational pause that could not exclude external connections and historical Windows service-control restrictions. Application transfer logic, concurrency and API testing belong to later work. These limits do not prevent acceptance of the local database foundation.
 
-## Next recommended action
+## Stage 2 evidence — 2026-12-31
 
-The owner authorized archive and backup ignore rules and a local Stage 1 checkpoint only. Hold environment files, archives, backups and run-specific Phase C tooling outside the checkpoint. Obtain separate approval for any push, upgrades or Stage 2 work.
+- The initial import failed under CommonJS. The Developer refreshed the ignored Prisma client using existing packages. Before endpoint work, both Developer and independent QA verified the wrapper on Node 24.22.3, all three delegates and clean disconnect with zero socket attempts.
+- The Database Engineer prepared guarded commands relayed by the coordinator. Both development roles confirmed loopback, ledger_dev OID 16779 and system ID 7723573707994057444. Read-only checks confirmed empty business tables, runtime lock privileges, both migration checksums and seven enabled triggers.
+- A user-private disposable PostgreSQL 19 cluster on 127.0.0.1 port 55434 used system ID 7725331307737097324 and ledger_stage2_qa OID 16387. Restore excluded business data. Migration, access, role, trigger and empty-state comparisons passed. Shared test and shadow databases were not used.
+- Independent QA passed 58/58 offline checks. The coordinator ran the independent test/stage2.mjs suite using Node's test runner on the disposable cluster. All 12 scenarios plus the parent passed (13/13, zero skips). Empty-state and simultaneous bootstrap, exact large UGX, overflow, invalid input, history pagination, replay after reconnect and independent balance comparison passed. Two clients spending 7 each from 10 returned one 201 and one 409, leaving 3. Opposite-direction transfers and competing identical and conflicting keys passed. Injected failures after debit, at deferred commit and during transient retries preserved complete before/after snapshots. A deliberate cached-balance mismatch was detected and rolled back.
+- After another successful read-only development preflight, scripts/bootstrap-equity.js created one reserved OPENING_EQUITY account with NULL balance. Full schema comparison, ACLs, roles and both migrations matched the baseline. Independent test/stage2-development.mjs confirmed one equity row, zero customers, transactions and entries. scripts/reconcile.js returned zero mismatches and zero invalid transactions. The actual server started at 127.0.0.1 port 3000, hid equity with HTTP 404 and was stopped.
+- Correction 1/3 resolved S2-03. QA moved fixture loading inside the explicitly enabled test. Ordinary discovery now skips the opt-in suite safely and explicit runs without fixture settings fail closed. The configured live rerun passed 13/13 without skips on the existing synthetic data. Security re-review passed. S2-01 covers installation-specific pins. S2-02 covers direct writers outside advisory locking and non-idempotent account creation. The independent reviewer inspected source and execution evidence.
+- The verified QA cluster shut down cleanly. The temporary directory, synthetic records and temporary credentials were removed and port 55434 released. The one-time capture in scripts/stage2-fixture.mjs requires the original empty development state. Use a separately verified fixture for future runs. Never clear development to satisfy that guard.
+- The Lead Engineer recommended final acceptance for trusted local simulated use. The Project Owner accepted Stage 2 and Project 1 with the documented limitations on 2026-12-31.
+
+## Handoff
+
+The approved checkpoint covers the Stage 2 application, test tooling and project records. Keep the four machine-specific Phase C files outside it. Any remote publication or work on Project 2 requires separate approval.
 
 ## Evidence reviewed
 
