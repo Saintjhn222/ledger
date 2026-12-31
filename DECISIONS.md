@@ -8,7 +8,7 @@ This log separates Project Owner-approved decisions from implementation status. 
 
 The owner's Stage 2 approval requires an end date for daily schedules, no next due date after cancellation or completion, a four-attempt ceiling and append-only attempt records for ledger_app. PostgreSQL supplies the scheduling clock.
 
-Stage 3 must reserve the `scheduler:` prefix against manual transfers. After an aborted transfer transaction, record failure or retry in a separate transaction after locking and rechecking the occurrence and attempt number. Recheck sender ownership and assigned customer status before replay or debit.
+The owner's Stage 3 request reserves `scheduler:<occurrenceId>` for worker transfers. A worker claims due work with SKIP LOCKED and uses nextAttemptAt as a 30-second lease. Lock the schedule, occurrence and then accounts in ID order. Recheck sender ownership and assigned customer status before replay or debit. Successful transfers and audit records commit together. After rollback, log failure separately after rechecking the occurrence and attempt number. Retry transient failures after 5, 30 and 120 seconds with four attempts maximum.
 
 ### Project 2 authentication storage
 

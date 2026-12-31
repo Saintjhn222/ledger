@@ -1,5 +1,7 @@
 const express = require("express");
 const ledger = require("./ledger");
+const scheduler = require("./scheduler");
+const { scheduleInput } = require("./validation");
 const { authRouter } = require("./auth");
 const { ApiError, accountInput, transferInput, uuid, page, malformed } = require("./validation");
 
@@ -31,6 +33,22 @@ function createApp({ prisma }) {
   app.disable("x-powered-by");
   const { router, protectedRoute } = authRouter(prisma);
   app.use(router);
+
+  app.post("/schedules", protectedRoute, async (req, res) => {
+    res.status(201).json(await scheduler.createSchedule(prisma, scheduleInput(req.body), req.userId));
+  });
+  app.get("/schedules", protectedRoute, async (req, res) => {
+    res.json({ schedules: await scheduler.listSchedules(prisma, req.userId) });
+  });
+  app.get("/schedules/:id", protectedRoute, async (req, res) => {
+    res.json(await scheduler.inspectSchedule(prisma, uuid(req.params.id), req.userId));
+  });
+  for (const action of ["pause", "resume", "cancel"]) {
+    app.post("/schedules/:id/" + action, protectedRoute, async (req, res) => {
+      if (req.body !== undefined && (Array.isArray(req.body) || Object.keys(req.body).length)) malformed();
+      res.json(await scheduler.changeSchedule(prisma, uuid(req.params.id), req.userId, action));
+    });
+  }
 
   app.post("/accounts", protectedRoute, async (req, res) => {
     const { id, name, balance, createdAt } = await ledger.createAccount(prisma, accountInput(req.body), req.userId);

@@ -44,13 +44,37 @@ function accountInput(body) {
 
 function transferInput(body, key) {
   fields(body, ["senderId", "receiverId", "amount"]);
-  if (typeof key !== "string" || !/^[!-~]{1,255}$/.test(key)) malformed();
+  if (typeof key !== "string" || key.startsWith("scheduler:") || !/^[!-~]{1,255}$/.test(key)) malformed();
+  return { ...payment(body), idempotencyKey: key };
+}
+
+function payment(body) {
   const senderId = uuid(body.senderId);
   const receiverId = uuid(body.receiverId);
   if (senderId === receiverId) {
     throw new ApiError(422, "SAME_ACCOUNT", "Sender and receiver must differ.");
   }
-  return { senderId, receiverId, amount: ugx(body.amount, false), idempotencyKey: key };
+  return { senderId, receiverId, amount: ugx(body.amount, false) };
+}
+
+function utc(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(value)) malformed();
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime()) || date.toISOString() !==
+      (value.includes(".") ? value : value.replace("Z", ".000Z"))) malformed();
+  return date;
+}
+
+function scheduleInput(body) {
+  const keys = ["senderId", "receiverId", "amount", "startAt", "cadence"];
+  if (body && Object.hasOwn(body, "endAt")) keys.push("endAt");
+  fields(body, keys);
+  const { cadence } = body;
+  if (!["ONCE", "DAILY"].includes(cadence) || (cadence === "ONCE" && body.endAt != null)) malformed();
+  const startAt = utc(body.startAt);
+  const endAt = cadence === "DAILY" ? utc(body.endAt) : null;
+  if (endAt && endAt < startAt) throw new ApiError(422, "INVALID_END", "End precedes start.");
+  return { ...payment(body), cadence, startAt, endAt };
 }
 
 function page({ limit = "20", cursor }) {
@@ -58,4 +82,4 @@ function page({ limit = "20", cursor }) {
   return { limit: Number(limit), cursor: cursor === undefined ? null : uuid(cursor) };
 }
 
-module.exports = { ApiError, MAX_UGX, malformed, uuid, accountInput, transferInput, page };
+module.exports = { ApiError, MAX_UGX, malformed, uuid, accountInput, transferInput, scheduleInput, page };

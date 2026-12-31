@@ -2,10 +2,18 @@
 
 ## Current stage
 
-**Project 3 Stage 2 reviewed, awaiting owner acceptance.** The owner approved the Stage 1 plan with four guardrails and authorized the development migration, restricted grants and example settings only. Branch `feat/project-3-scheduler` starts at `898ae0f`. Corrections 0/3.
+**Project 3 Stage 3 reviewed, awaiting owner acceptance.** The owner approved the Stage 2 checkpoint and Stage 3 core implementation with offline verification only. Stage 3 commit and live PostgreSQL QA await approval.
+
+- Added authenticated schedule routes, the manual key guard, UTC client sessions and a separate worker. Generated the local Prisma client. Offline SQL inspection found no grant mismatch, including RETURNING and the corrected occurrence update.
+- S3-01 resolved in correction 1/3. After rollback, failure logging checks claim identity, attempt number and absence of a receipt separately from execution eligibility. It preserves later pause, cancellation or schedule advancement. Independent security re-review approved the correction.
+- QA passed nine worker checks and 58 existing guard checks. The coordinator reran all six offline suites together. All 84 passed (15 new and 69 existing), zero skipped. Live query execution, concurrent locking and crash recovery remain unverified.
+
+### Project 3 Stage 2 (accepted)
+
+Committed as `641511a` on `feat/project-3-scheduler` from `898ae0f`. Corrections 0/3.
 
 - Prisma validation and independent offline QA passed. Applied `20270101000000_add_payment_scheduler` as ledger_migrator to pinned ledger_dev. All four migration checksums matched. All seven enabled ledger triggers and their functions retained the same definitions.
-- Verified effective column grants from `prisma/operations/scheduler-runtime-grants.sql` and five zero-row RETURNING probes as ledger_app. Security Reviewer approved this scope. Stage 3 needs approval before generating the client and checking actual Prisma writes against protected defaults. No ledger_test access.
+- Verified effective column grants from `prisma/operations/scheduler-runtime-grants.sql` and five zero-row RETURNING probes as ledger_app. Security Reviewer approved this scope. No ledger_test access.
 
 ### Project 2 checkpoint
 

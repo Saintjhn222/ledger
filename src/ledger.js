@@ -213,4 +213,4 @@ async function reconcile(prisma) {
 }
 
 module.exports = { bootstrapEquity, requireEquity, createAccount, customer, transfer,
-  history, reconcile, retryable };
+  history, reconcile, retryable, assignedCustomer, authorizeTransfer, postTransfer };

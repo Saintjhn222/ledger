@@ -4,7 +4,7 @@
 
 ## Project 3 scope
 
-The owner approved the Scheduled Payment Simulator plan and authorized Stage 2 database work on ledger_dev only. One-time and daily UTC schedules produce individual payment occurrences with bounded retries and an append-only attempt history. The worker, API and isolated test database setup remain future work.
+The owner accepted Stage 2 and authorized the Stage 3 scheduler API, separate Node worker, manual key protection and offline verification. Authenticated users can create, list, inspect, pause, resume and cancel their one-time and daily UTC schedules. Resume skips missed dates. Cancellation is final. The Stage 3 commit and live QA require separate approval.
 
 ## Project 2 scope
 

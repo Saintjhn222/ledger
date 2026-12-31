@@ -31,7 +31,8 @@ function createPrisma(connectionString) {
   if (typeof connectionString !== "string" || !connectionString.trim()) {
     throw new Error("An explicit database connection string is required");
   }
-  const adapter = new PrismaPg({ connectionString });
+  // Keep timestamptz results in UTC before the adapter normalizes their offsets.
+  const adapter = new PrismaPg({ connectionString, options: "-c timezone=UTC" });
   return new PrismaClient({ adapter });
 }
 
